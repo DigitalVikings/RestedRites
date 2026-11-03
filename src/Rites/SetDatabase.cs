@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RestedRites.Configuration;
 using UnityEngine;
 using VikingLib.Stats;
 
@@ -31,19 +32,19 @@ namespace RestedRites.Rites
                 SetId.PioneersOfTheWilds,
                 "Pioneers of the Wilds",
                 new[] { TrophyId.Boar, TrophyId.Deer, TrophyId.Neck, TrophyId.Hare },
-                twoPieceBonus: "+15% Sprint Stamina Efficiency when carry weight is below 50%",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_Pioneers_2pc_SprintEfficiency.Value:0}% Sprint Stamina Efficiency when carry weight is below {ModConfig.Set_Pioneers_2pc_WeightThreshold.Value:0}%",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.SprintEfficiency, 0.15f, "Pioneers of the Wilds (2pc)",
-                        c => c is Player player && player.GetInventory().GetTotalWeight() < player.GetMaxCarryWeight() * 0.5f, owner)
+                    StatModifier.Increased(CharacterStats.SprintEfficiency, ModConfig.Set_Pioneers_2pc_SprintEfficiency.Value * 0.01f, "Pioneers of the Wilds (2pc)",
+                        c => c is Player player && player.GetInventory().GetTotalWeight() < player.GetMaxCarryWeight() * (ModConfig.Set_Pioneers_2pc_WeightThreshold.Value * 0.01f), owner)
                 },
-                threePieceBonus: "+5% Double gather & drop roll yield",
+                threePieceBonusGetter: () => $"+{ModConfig.Set_Pioneers_3pc_ForagingYield.Value:0}% Double gather & drop roll yield",
                 threePieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.ForagingYield, 0.05f, "Pioneers of the Wilds (3pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.ForagingYield, ModConfig.Set_Pioneers_3pc_ForagingYield.Value * 0.01f, "Pioneers of the Wilds (3pc)", null, owner)
                 },
-                fourPieceBonus: "+25% Movement Speed",
+                fourPieceBonusGetter: () => $"+{ModConfig.Set_Pioneers_4pc_MoveSpeed.Value:0}% Movement Speed",
                 fourPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.JogSpeed, 0.25f, "Pioneers of the Wilds (4pc)", null, owner),
-                    StatModifier.Increased(CharacterStats.RunSpeed, 0.25f, "Pioneers of the Wilds (4pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.JogSpeed, ModConfig.Set_Pioneers_4pc_MoveSpeed.Value * 0.01f, "Pioneers of the Wilds (4pc)", null, owner),
+                    StatModifier.Increased(CharacterStats.RunSpeed, ModConfig.Set_Pioneers_4pc_MoveSpeed.Value * 0.01f, "Pioneers of the Wilds (4pc)", null, owner)
                 }
             ));
 
@@ -51,18 +52,18 @@ namespace RestedRites.Rites
                 SetId.TheRestlessBarrow,
                 "The Restless Barrow",
                 new[] { TrophyId.Skeleton, TrophyId.RancidRemains, TrophyId.Ghost, TrophyId.Wraith },
-                twoPieceBonus: "-35% Piercing damage taken",
+                twoPieceBonusGetter: () => $"-{ModConfig.Set_RestlessBarrow_2pc_PierceResistance.Value:0}% Piercing damage taken",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Multiplier(CharacterStats.ResistancePiercing, 0.65f, "The Restless Barrow (2pc)", null, owner)
+                    StatModifier.Multiplier(CharacterStats.ResistancePiercing, Math.Max(0f, 1f - ModConfig.Set_RestlessBarrow_2pc_PierceResistance.Value * 0.01f), "The Restless Barrow (2pc)", null, owner)
                 },
-                threePieceBonus: "+1.0x Sneak attack damage multiplier",
+                threePieceBonusGetter: () => $"+{ModConfig.Set_RestlessBarrow_3pc_SneakMultiplier.Value:0.#}x Sneak attack damage multiplier",
                 threePieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.DamageSneak, 1.0f, "The Restless Barrow (3pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.DamageSneak, ModConfig.Set_RestlessBarrow_3pc_SneakMultiplier.Value, "The Restless Barrow (3pc)", null, owner)
                 },
-                fourPieceBonus: "+20% Sneak movement speed & +35% Sneak Stamina Efficiency",
+                fourPieceBonusGetter: () => $"+{ModConfig.Set_RestlessBarrow_4pc_CrouchSpeed.Value:0}% Sneak movement speed & +{ModConfig.Set_RestlessBarrow_4pc_SneakEfficiency.Value:0}% Sneak Stamina Efficiency",
                 fourPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.CrouchSpeed, 0.20f, "The Restless Barrow (4pc)", null, owner),
-                    StatModifier.Increased(CharacterStats.SneakEfficiency, 0.35f, "The Restless Barrow (4pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.CrouchSpeed, ModConfig.Set_RestlessBarrow_4pc_CrouchSpeed.Value * 0.01f, "The Restless Barrow (4pc)", null, owner),
+                    StatModifier.Increased(CharacterStats.SneakEfficiency, ModConfig.Set_RestlessBarrow_4pc_SneakEfficiency.Value * 0.01f, "The Restless Barrow (4pc)", null, owner)
                 }
             ));
 
@@ -70,18 +71,18 @@ namespace RestedRites.Rites
                 SetId.TheEarthshakers,
                 "The Earthshakers",
                 new[] { TrophyId.Troll, TrophyId.StoneGolem, TrophyId.Morgen, TrophyId.JotunnWarrior },
-                twoPieceBonus: "+40% Pickaxe damage to rocks, ore deposits, and barriers",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_Earthshakers_2pc_PickaxeDamage.Value:0}% Pickaxe damage to rocks, ore deposits, and barriers",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.DamagePickaxe, 0.40f, "The Earthshakers (2pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.DamagePickaxe, ModConfig.Set_Earthshakers_2pc_PickaxeDamage.Value * 0.01f, "The Earthshakers (2pc)", null, owner)
                 },
-                threePieceBonus: "+25% Knockback force dealt & stagger power",
+                threePieceBonusGetter: () => $"+{ModConfig.Set_Earthshakers_3pc_Knockback.Value:0}% Knockback force dealt & +{ModConfig.Set_Earthshakers_3pc_StaggerDamage.Value:0}% stagger power",
                 threePieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.KnockbackDealt, 0.25f, "The Earthshakers (3pc)", null, owner),
-                    StatModifier.Increased(CharacterStats.StaggerDamage, 0.25f, "The Earthshakers (3pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.KnockbackDealt, ModConfig.Set_Earthshakers_3pc_Knockback.Value * 0.01f, "The Earthshakers (3pc)", null, owner),
+                    StatModifier.Increased(CharacterStats.StaggerDamage, ModConfig.Set_Earthshakers_3pc_StaggerDamage.Value * 0.01f, "The Earthshakers (3pc)", null, owner)
                 },
-                fourPieceBonus: "+35% Multi-target cleave damage efficiency",
+                fourPieceBonusGetter: () => $"+{ModConfig.Set_Earthshakers_4pc_CleaveEfficiency.Value:0}% Multi-target cleave damage efficiency",
                 fourPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.CleaveEfficiency, 0.35f, "The Earthshakers (4pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.CleaveEfficiency, ModConfig.Set_Earthshakers_4pc_CleaveEfficiency.Value * 0.01f, "The Earthshakers (4pc)", null, owner)
                 }
             ));
 
@@ -89,16 +90,16 @@ namespace RestedRites.Rites
                 SetId.ThePlainsTribe,
                 "The Plains Tribe",
                 new[] { TrophyId.Fuling, TrophyId.Surtling, TrophyId.Wolf, TrophyId.Growth },
-                twoPieceBonus: "+25% Damage vs tarred, slowed, or staggered enemies",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_PlainsTribe_2pc_DamageVsAfflicted.Value:0}% Damage vs tarred, slowed, or staggered enemies",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.DamageAgainstAfflicted, 0.25f, "The Plains Tribe (2pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.DamageAgainstAfflicted, ModConfig.Set_PlainsTribe_2pc_DamageVsAfflicted.Value * 0.01f, "The Plains Tribe (2pc)", null, owner)
                 },
-                threePieceBonus: "+25 Max Stamina & +20% Dodge Stamina Efficiency",
+                threePieceBonusGetter: () => $"+{ModConfig.Set_PlainsTribe_3pc_MaxStamina.Value:0} Max Stamina & +{ModConfig.Set_PlainsTribe_3pc_DodgeEfficiency.Value:0}% Dodge Stamina Efficiency",
                 threePieceModifiers: (p, owner) => new[] {
-                    StatModifier.Flat(CharacterStats.MaxStamina, 25f, "The Plains Tribe (3pc)", null, owner),
-                    StatModifier.Increased(CharacterStats.DodgeEfficiency, 0.20f, "The Plains Tribe (3pc)", null, owner)
+                    StatModifier.Flat(CharacterStats.MaxStamina, ModConfig.Set_PlainsTribe_3pc_MaxStamina.Value, "The Plains Tribe (3pc)", null, owner),
+                    StatModifier.Increased(CharacterStats.DodgeEfficiency, ModConfig.Set_PlainsTribe_3pc_DodgeEfficiency.Value * 0.01f, "The Plains Tribe (3pc)", null, owner)
                 },
-                fourPieceBonus: "Adds +15% Fire damage to all physical damage dealt"
+                fourPieceBonusGetter: () => $"Adds +{ModConfig.Set_PlainsTribe_4pc_FireDamagePercent.Value:0}% Fire damage to all physical damage dealt"
                 // fourPieceModifiers handled via Phase 1 pipeline handler
             ));
 
@@ -106,20 +107,20 @@ namespace RestedRites.Rites
                 SetId.BeastmastersOfTheHearth,
                 "Beastmasters of the Hearth",
                 new[] { TrophyId.Lox, TrophyId.Asksvin, TrophyId.Bear, TrophyId.Moose },
-                twoPieceBonus: "+75% Stamina regeneration while standing completely still",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_Beastmasters_2pc_StillStaminaRegen.Value:0}% Stamina regeneration while standing completely still",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.StaminaRegen, 0.75f, "Beastmasters of the Hearth (2pc)",
+                    StatModifier.Increased(CharacterStats.StaminaRegen, ModConfig.Set_Beastmasters_2pc_StillStaminaRegen.Value * 0.01f, "Beastmasters of the Hearth (2pc)",
                         c => c.GetVelocity().sqrMagnitude < 0.05f, owner)
                 },
-                threePieceBonus: "+75% Cart Cargo Efficiency & +25% Tool Stamina Efficiency",
+                threePieceBonusGetter: () => $"+{ModConfig.Set_Beastmasters_3pc_CartEfficiency.Value:0}% Cart Cargo Efficiency & +{ModConfig.Set_Beastmasters_3pc_ToolEfficiency.Value:0}% Tool Stamina Efficiency",
                 threePieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.CartWeightEfficiency, 0.75f, "Beastmasters of the Hearth (3pc)", null, owner),
-                    StatModifier.Increased(CharacterStats.ToolStaminaEfficiency, 0.25f, "Beastmasters of the Hearth (3pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.CartWeightEfficiency, ModConfig.Set_Beastmasters_3pc_CartEfficiency.Value * 0.01f, "Beastmasters of the Hearth (3pc)", null, owner),
+                    StatModifier.Increased(CharacterStats.ToolStaminaEfficiency, ModConfig.Set_Beastmasters_3pc_ToolEfficiency.Value * 0.01f, "Beastmasters of the Hearth (3pc)", null, owner)
                 },
-                fourPieceBonus: "+50% Mount Stamina Efficiency and +20% Mount Speed",
+                fourPieceBonusGetter: () => $"+{ModConfig.Set_Beastmasters_4pc_MountEfficiency.Value:0}% Mount Stamina Efficiency and +{ModConfig.Set_Beastmasters_4pc_MountSpeed.Value:0}% Mount Speed",
                 fourPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.RidingStaminaEfficiency, 0.50f, "Beastmasters of the Hearth (4pc)", null, owner),
-                    StatModifier.Increased(CharacterStats.RidingSpeed, 0.20f, "Beastmasters of the Hearth (4pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.RidingStaminaEfficiency, ModConfig.Set_Beastmasters_4pc_MountEfficiency.Value * 0.01f, "Beastmasters of the Hearth (4pc)", null, owner),
+                    StatModifier.Increased(CharacterStats.RidingSpeed, ModConfig.Set_Beastmasters_4pc_MountSpeed.Value * 0.01f, "Beastmasters of the Hearth (4pc)", null, owner)
                 }
             ));
 
@@ -127,18 +128,18 @@ namespace RestedRites.Rites
                 SetId.WeaversOfEitr,
                 "Weavers of Eitr",
                 new[] { TrophyId.Cultist, TrophyId.Gjall, TrophyId.FallenValkyrie, TrophyId.JotunnWitch },
-                twoPieceBonus: "+15% Eitr regeneration & +10% Spell Eitr Efficiency",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_WeaversOfEitr_2pc_EitrRegen.Value:0}% Eitr regeneration & +{ModConfig.Set_WeaversOfEitr_2pc_SpellEfficiency.Value:0}% Spell Eitr Efficiency",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.EitrRegen, 0.15f, "Weavers of Eitr (2pc)", null, owner),
-                    StatModifier.Increased(CharacterStats.AttackEitrEfficiency, 0.10f, "Weavers of Eitr (2pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.EitrRegen, ModConfig.Set_WeaversOfEitr_2pc_EitrRegen.Value * 0.01f, "Weavers of Eitr (2pc)", null, owner),
+                    StatModifier.Increased(CharacterStats.AttackEitrEfficiency, ModConfig.Set_WeaversOfEitr_2pc_SpellEfficiency.Value * 0.01f, "Weavers of Eitr (2pc)", null, owner)
                 },
-                threePieceBonus: "+30 Max Eitr",
+                threePieceBonusGetter: () => $"+{ModConfig.Set_WeaversOfEitr_3pc_MaxEitr.Value:0} Max Eitr",
                 threePieceModifiers: (p, owner) => new[] {
-                    StatModifier.Flat(CharacterStats.MaxEitr, 30f, "Weavers of Eitr (3pc)", null, owner)
+                    StatModifier.Flat(CharacterStats.MaxEitr, ModConfig.Set_WeaversOfEitr_3pc_MaxEitr.Value, "Weavers of Eitr (3pc)", null, owner)
                 },
-                fourPieceBonus: "+25% Spell Eitr Efficiency",
+                fourPieceBonusGetter: () => $"+{ModConfig.Set_WeaversOfEitr_4pc_SpellEfficiency.Value:0}% Spell Eitr Efficiency",
                 fourPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.AttackEitrEfficiency, 0.25f, "Weavers of Eitr (4pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.AttackEitrEfficiency, ModConfig.Set_WeaversOfEitr_4pc_SpellEfficiency.Value * 0.01f, "Weavers of Eitr (4pc)", null, owner)
                 }
             ));
 
@@ -147,14 +148,14 @@ namespace RestedRites.Rites
                 SetId.ChildrenOfTheForest,
                 "Children of the Forest",
                 new[] { TrophyId.Greydwarf, TrophyId.GreydwarfBrute, TrophyId.GreydwarfShaman },
-                twoPieceBonus: "+20% Wood yield from trees",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_ChildrenOfForest_2pc_WoodYield.Value:0}% Wood yield from trees",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.WoodcuttingYield, 0.20f, "Children of the Forest (2pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.WoodcuttingYield, ModConfig.Set_ChildrenOfForest_2pc_WoodYield.Value * 0.01f, "Children of the Forest (2pc)", null, owner)
                 },
-                threePieceBonus: "+20% Health regeneration within 20m of any tree",
+                threePieceBonusGetter: () => $"+{ModConfig.Set_ChildrenOfForest_3pc_HealthRegen.Value:0}% Health regeneration within {ModConfig.Set_ChildrenOfForest_3pc_TreeRadius.Value:0}m of any tree",
                 threePieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.HealthRegen, 0.20f, "Children of the Forest (3pc)",
-                        c => IsNearTree(c.transform.position, 20f), owner)
+                    StatModifier.Increased(CharacterStats.HealthRegen, ModConfig.Set_ChildrenOfForest_3pc_HealthRegen.Value * 0.01f, "Children of the Forest (3pc)",
+                        c => IsNearTree(c.transform.position, ModConfig.Set_ChildrenOfForest_3pc_TreeRadius.Value), owner)
                 }
             ));
 
@@ -162,8 +163,12 @@ namespace RestedRites.Rites
                 SetId.TheDraugrRevenants,
                 "The Draugr Revenants",
                 new[] { TrophyId.Draugr, TrophyId.DraugrElite, TrophyId.Vile },
-                twoPieceBonus: "+40% Stagger buildup on sneak attacks",
-                threePieceBonus: "50% Cooldown reduction on Last Stand (down to 5m) & restores full stamina"
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_DraugrRevenants_2pc_SneakStagger.Value:0}% Stagger buildup on sneak attacks",
+                twoPieceModifiers: (p, owner) => new[] {
+                    StatModifier.Increased(CharacterStats.StaggerDamage, ModConfig.Set_DraugrRevenants_2pc_SneakStagger.Value * 0.01f, "The Draugr Revenants (2pc)",
+                        c => c is Player pl && pl.IsCrouching(), owner)
+                },
+                threePieceBonusGetter: () => $"{Math.Max(0f, (1f - ModConfig.Set_DraugrRevenants_3pc_LastStandCooldownSeconds.Value / (ModConfig.Vile_CooldownSeconds.Value > 0.01f ? ModConfig.Vile_CooldownSeconds.Value : 600f)) * 100f):0}% Cooldown reduction on Last Stand (down to {(ModConfig.Set_DraugrRevenants_3pc_LastStandCooldownSeconds.Value / 60f):0.#}m) & restores full stamina"
                 // Handled via RestedRitesStatAdapter pipeline hooks
             ));
 
@@ -171,12 +176,12 @@ namespace RestedRites.Rites
                 SetId.TheGelatinousHorde,
                 "The Gelatinous Horde",
                 new[] { TrophyId.Blob, TrophyId.FrostBlob, TrophyId.LavaBlob },
-                twoPieceBonus: "+25% Jump height & -50% fall damage",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_GelatinousHorde_2pc_JumpHeight.Value:0}% Jump height & -{ModConfig.Set_GelatinousHorde_2pc_FallResistance.Value:0}% fall damage",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.JumpHeight, 0.25f, "The Gelatinous Horde (2pc)", null, owner),
-                    StatModifier.Multiplier(CharacterStats.ResistanceFall, 0.50f, "The Gelatinous Horde (2pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.JumpHeight, ModConfig.Set_GelatinousHorde_2pc_JumpHeight.Value * 0.01f, "The Gelatinous Horde (2pc)", null, owner),
+                    StatModifier.Multiplier(CharacterStats.ResistanceFall, Math.Max(0f, 1f - ModConfig.Set_GelatinousHorde_2pc_FallResistance.Value * 0.01f), "The Gelatinous Horde (2pc)", null, owner)
                 },
-                threePieceBonus: "Slime Splash: Melee hits suffered emit slime chilling attackers"
+                threePieceBonusGetter: () => $"Slime Splash: Melee hits suffered emit slime chilling attackers ({ModConfig.Set_GelatinousHorde_3pc_ChillDuration.Value:0}s)"
                 // Handled via DamagePipeline.OnHitTaken
             ));
 
@@ -184,11 +189,11 @@ namespace RestedRites.Rites
                 SetId.TheBloodbound,
                 "The Bloodbound",
                 new[] { TrophyId.Bat, TrophyId.Leech, TrophyId.CharredWarrior },
-                twoPieceBonus: "+20 Stamina restored on kill",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_Bloodbound_2pc_StaminaOnKill.Value:0} Stamina restored on kill",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Flat(CharacterStats.StaminaOnKill, 20f, "The Bloodbound (2pc)", null, owner)
+                    StatModifier.Flat(CharacterStats.StaminaOnKill, ModConfig.Set_Bloodbound_2pc_StaminaOnKill.Value, "The Bloodbound (2pc)", null, owner)
                 },
-                threePieceBonus: "2x Damage on your next attack after killing an enemy"
+                threePieceBonusGetter: () => $"{ModConfig.Set_Bloodbound_3pc_DamageMultiplier.Value:0.#}x Damage on your next attack after killing an enemy"
                 // Handled via DamagePipeline.OnKill empower
             ));
 
@@ -196,11 +201,11 @@ namespace RestedRites.Rites
                 SetId.TheHiveChitin,
                 "The Hive Chitin",
                 new[] { TrophyId.Seeker, TrophyId.SeekerSoldier, TrophyId.Tick },
-                twoPieceBonus: "+15 Base Armor",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_HiveChitin_2pc_BaseArmor.Value:0} Base Armor",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Flat(CharacterStats.BodyArmor, 15f, "The Hive Chitin (2pc)", null, owner)
+                    StatModifier.Flat(CharacterStats.BodyArmor, ModConfig.Set_HiveChitin_2pc_BaseArmor.Value, "The Hive Chitin (2pc)", null, owner)
                 },
-                threePieceBonus: "Carapace Counter: Reflect 50% damage when Carapace Ward triggers"
+                threePieceBonusGetter: () => $"Carapace Counter: Reflect {ModConfig.Set_HiveChitin_3pc_ReflectPercent.Value:0}% damage when Carapace Ward triggers"
                 // Handled via DamagePipeline.OnHitTaken
             ));
 
@@ -208,14 +213,14 @@ namespace RestedRites.Rites
                 SetId.UndergroundDelvers,
                 "Underground Delvers",
                 new[] { TrophyId.Dvergr, TrophyId.Mole, TrophyId.Barka },
-                twoPieceBonus: "+100% Tool and Weapon Durability Efficiency",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_UndergroundDelvers_2pc_DurabilityEfficiency.Value:0}% Tool and Weapon Durability Efficiency",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.DurabilityEfficiency, 1.00f, "Underground Delvers (2pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.DurabilityEfficiency, ModConfig.Set_UndergroundDelvers_2pc_DurabilityEfficiency.Value * 0.01f, "Underground Delvers (2pc)", null, owner)
                 },
-                threePieceBonus: "+20% Mining yield & +10 Armor in caves and crypts",
+                threePieceBonusGetter: () => $"+{ModConfig.Set_UndergroundDelvers_3pc_MiningYield.Value:0}% Mining yield & +{ModConfig.Set_UndergroundDelvers_3pc_CryptArmor.Value:0} Armor in caves and crypts",
                 threePieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.MiningYield, 0.20f, "Underground Delvers (3pc)", null, owner),
-                    StatModifier.Flat(CharacterStats.BodyArmor, 10f, "Underground Delvers (3pc)", c => c is Player player && player.InInterior(), owner)
+                    StatModifier.Increased(CharacterStats.MiningYield, ModConfig.Set_UndergroundDelvers_3pc_MiningYield.Value * 0.01f, "Underground Delvers (3pc)", null, owner),
+                    StatModifier.Flat(CharacterStats.BodyArmor, ModConfig.Set_UndergroundDelvers_3pc_CryptArmor.Value, "Underground Delvers (3pc)", c => c is Player player && player.InInterior(), owner)
                 }
             ));
 
@@ -223,15 +228,15 @@ namespace RestedRites.Rites
                 SetId.TidecallersOfTheAbyss,
                 "Tidecallers of the Abyss",
                 new[] { TrophyId.Serpent, TrophyId.BonemawSerpent, TrophyId.Seal },
-                twoPieceBonus: "+50% Swim Stamina Efficiency & +30% damage reduction in water",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_Tidecallers_2pc_SwimEfficiency.Value:0}% Swim Stamina Efficiency & +{ModConfig.Set_Tidecallers_2pc_WaterDamageReduction.Value:0}% damage reduction in water",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.SwimEfficiency, 0.50f, "Tidecallers of the Abyss (2pc)", null, owner),
-                    StatModifier.Multiplier(CharacterStats.ResistancePhysical, 0.70f, "Tidecallers of the Abyss (2pc)", c => c.InWater(), owner),
-                    StatModifier.Multiplier(CharacterStats.ResistanceElemental, 0.70f, "Tidecallers of the Abyss (2pc)", c => c.InWater(), owner)
+                    StatModifier.Increased(CharacterStats.SwimEfficiency, ModConfig.Set_Tidecallers_2pc_SwimEfficiency.Value * 0.01f, "Tidecallers of the Abyss (2pc)", null, owner),
+                    StatModifier.Multiplier(CharacterStats.ResistancePhysical, Math.Max(0f, 1f - ModConfig.Set_Tidecallers_2pc_WaterDamageReduction.Value * 0.01f), "Tidecallers of the Abyss (2pc)", c => c.InWater(), owner),
+                    StatModifier.Multiplier(CharacterStats.ResistanceElemental, Math.Max(0f, 1f - ModConfig.Set_Tidecallers_2pc_WaterDamageReduction.Value * 0.01f), "Tidecallers of the Abyss (2pc)", c => c.InWater(), owner)
                 },
-                threePieceBonus: "+15% Ship sailing speed",
+                threePieceBonusGetter: () => $"+{ModConfig.Set_Tidecallers_3pc_ShipSailSpeed.Value:0}% Ship sailing speed",
                 threePieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.ShipSailSpeed, 0.15f, "Tidecallers of the Abyss (3pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.ShipSailSpeed, ModConfig.Set_Tidecallers_3pc_ShipSailSpeed.Value * 0.01f, "Tidecallers of the Abyss (3pc)", null, owner)
                 }
             ));
 
@@ -239,15 +244,15 @@ namespace RestedRites.Rites
                 SetId.WingsOfPrey,
                 "Wings of Prey",
                 new[] { TrophyId.Drake, TrophyId.Deathsquito, TrophyId.Volture },
-                twoPieceBonus: "+15% Piercing damage & +20% Shield Block Stamina Efficiency",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_WingsOfPrey_2pc_PiercingDamage.Value:0}% Piercing damage & +{ModConfig.Set_WingsOfPrey_2pc_BlockEfficiency.Value:0}% Shield Block & Bow Draw Stamina Efficiency",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.DamagePiercing, 0.15f, "Wings of Prey (2pc)", null, owner),
-                    StatModifier.Increased(CharacterStats.BlockStaminaEfficiency, 0.20f, "Wings of Prey (2pc)", null, owner),
-                    StatModifier.Increased(CharacterStats.BowDrawStaminaEfficiency, 0.20f, "Wings of Prey (2pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.DamagePiercing, ModConfig.Set_WingsOfPrey_2pc_PiercingDamage.Value * 0.01f, "Wings of Prey (2pc)", null, owner),
+                    StatModifier.Increased(CharacterStats.BlockStaminaEfficiency, ModConfig.Set_WingsOfPrey_2pc_BlockEfficiency.Value * 0.01f, "Wings of Prey (2pc)", null, owner),
+                    StatModifier.Increased(CharacterStats.BowDrawStaminaEfficiency, ModConfig.Set_WingsOfPrey_2pc_BowDrawEfficiency.Value * 0.01f, "Wings of Prey (2pc)", null, owner)
                 },
-                threePieceBonus: "Dive Bomb: Attacks from mid-air or elevation deal +35% damage",
+                threePieceBonusGetter: () => $"Dive Bomb: Attacks from mid-air or elevation deal +{ModConfig.Set_WingsOfPrey_3pc_AirborneDamage.Value:0}% damage",
                 threePieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.DamageWhileAirborne, 0.35f, "Wings of Prey (3pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.DamageWhileAirborne, ModConfig.Set_WingsOfPrey_3pc_AirborneDamage.Value * 0.01f, "Wings of Prey (3pc)", null, owner)
                 }
             ));
 
@@ -256,9 +261,9 @@ namespace RestedRites.Rites
                 SetId.TheGoblinChieftains,
                 "The Goblin Chieftains",
                 new[] { TrophyId.FulingBerserker, TrophyId.FulingShaman },
-                twoPieceBonus: "+15 Stamina restored upon staggering an enemy",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_GoblinChieftains_2pc_StaminaOnStagger.Value:0} Stamina restored upon staggering an enemy",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Flat(CharacterStats.StaminaOnCauseStagger, 15f, "The Goblin Chieftains (2pc)", null, owner)
+                    StatModifier.Flat(CharacterStats.StaminaOnCauseStagger, ModConfig.Set_GoblinChieftains_2pc_StaminaOnStagger.Value, "The Goblin Chieftains (2pc)", null, owner)
                 }
             ));
 
@@ -266,9 +271,9 @@ namespace RestedRites.Rites
                 SetId.TheFenrisKin,
                 "The Fenris Kin",
                 new[] { TrophyId.Fenring, TrophyId.Ulv },
-                twoPieceBonus: "+30% Damage on the 3rd hit of weapon combo chains",
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_FenrisKin_2pc_ComboFinisherDamage.Value:0}% Damage on the 3rd hit of weapon combo chains",
                 twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.DamageComboFinisher, 0.30f, "The Fenris Kin (2pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.DamageComboFinisher, ModConfig.Set_FenrisKin_2pc_ComboFinisherDamage.Value * 0.01f, "The Fenris Kin (2pc)", null, owner)
                 }
             ));
 
@@ -276,7 +281,7 @@ namespace RestedRites.Rites
                 SetId.TheCharredDuo,
                 "The Charred Duo",
                 new[] { TrophyId.CharredMarksman, TrophyId.CharredWarlock },
-                twoPieceBonus: "+25% Damage dealt with elemental arrows"
+                twoPieceBonusGetter: () => $"+{ModConfig.Set_CharredDuo_2pc_ElementalArrowDamage.Value:0}% Damage dealt with elemental arrows"
                 // Handled via Phase 1 pipeline handler
             ));
         }

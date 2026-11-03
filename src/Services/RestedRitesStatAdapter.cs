@@ -107,26 +107,26 @@ namespace RestedRites.Services
         {
             if (ctx.Attacker is not Player player || player != Player.m_localPlayer) return;
 
-            // The Bloodbound 3-Piece: 2x Damage on Next Attack after Kill
+            // The Bloodbound 3-Piece: Empowered Damage on Next Attack after Kill
             if (s_bloodboundEmpowered && AttunementManager.HasActiveSetBonus(player, SetId.TheBloodbound, 3))
             {
                 s_bloodboundEmpowered = false;
-                ctx.AddMultiplier(2.0f, "The Bloodbound (Empowered)");
+                ctx.AddMultiplier(ModConfig.Set_Bloodbound_3pc_DamageMultiplier.Value, "The Bloodbound (Empowered)");
                 FeedbackManager.TriggerBloodboundStrike(ctx.Hit.m_point);
             }
 
-            // The Plains Tribe 4-Piece: +15% Fire damage from Physical (using first-class VikingLib API)
+            // The Plains Tribe 4-Piece: Fire damage from Physical (using first-class VikingLib API)
             if (AttunementManager.HasActiveSetBonus(player, SetId.ThePlainsTribe, 4))
             {
-                ctx.AddExtraDamageFromPhysical(DamageType.Fire, 0.15f, "The Plains Tribe (4pc)");
+                ctx.AddExtraDamageFromPhysical(DamageType.Fire, ModConfig.Set_PlainsTribe_4pc_FireDamagePercent.Value * 0.01f, "The Plains Tribe (4pc)");
             }
 
-            // The Charred Duo 2-Piece: +25% Damage with Elemental Arrows
+            // The Charred Duo 2-Piece: Damage with Elemental Arrows
             if (ctx.Hit.m_ranged && AttunementManager.HasActiveSetBonus(player, SetId.TheCharredDuo, 2))
             {
                 if (ctx.GetTotalElementalDamage() > 0.01f || ctx.GetDamage(DamageType.Poison) > 0.01f || ctx.GetDamage(DamageType.Spirit) > 0.01f)
                 {
-                    ctx.AddIncreasedPercent(0.25f, "The Charred Duo");
+                    ctx.AddIncreasedPercent(ModConfig.Set_CharredDuo_2pc_ElementalArrowDamage.Value * 0.01f, "The Charred Duo");
                 }
             }
         }
@@ -135,28 +135,32 @@ namespace RestedRites.Services
         {
             if (ctx.Target is not Player player || player != Player.m_localPlayer) return;
 
-            // Seeker Soldier (Carapace Ward): 80% Damage Reduction on First Hit (managed via ProcCooldownManager)
+            // Seeker Soldier (Carapace Ward): Damage Reduction on First Hit (managed via ProcCooldownManager)
             if (AttunementManager.TryGetActivePower(player, TrophyId.SeekerSoldier, out float wardPower))
             {
-                float cd = wardPower > 0.01f ? (75f / wardPower) : 75f;
+                float baseCd = ModConfig.SeekerSoldier_CooldownSeconds.Value;
+                float cd = wardPower > 0.01f ? (baseCd / wardPower) : baseCd;
                 if (ProcCooldownManager.TryTrigger(player, "RestedRites_CarapaceWard", cd, persist: false))
                 {
                     float rawIncoming = ctx.GetTotalDamage();
 
-                    // Apply 80% physical mitigation
-                    ctx.AddMultiplier(0.20f, "Carapace Ward", DamageType.Blunt);
-                    ctx.AddMultiplier(0.20f, "Carapace Ward", DamageType.Slash);
-                    ctx.AddMultiplier(0.20f, "Carapace Ward", DamageType.Pierce);
+                    // Apply physical mitigation
+                    float mitPercent = ModConfig.SeekerSoldier_DamageMitigation.Value;
+                    float mitMult = Mathf.Clamp01(1f - mitPercent * 0.01f);
+                    ctx.AddMultiplier(mitMult, "Carapace Ward", DamageType.Blunt);
+                    ctx.AddMultiplier(mitMult, "Carapace Ward", DamageType.Slash);
+                    ctx.AddMultiplier(mitMult, "Carapace Ward", DamageType.Pierce);
                     FeedbackManager.TriggerCarapaceWard(player, ctx.Hit.m_point);
-                    player.Message(MessageHud.MessageType.TopLeft, $"Carapace Ward absorbed 80% damage! ({cd:F0}s CD)");
+                    player.Message(MessageHud.MessageType.TopLeft, $"Carapace Ward absorbed {mitPercent:0}% damage! ({cd:F0}s CD)");
 
-                    // The Hive Chitin 3-Piece: Carapace Counter (Reflect 50% damage back via DamagePipeline.ReflectDamage)
+                    // The Hive Chitin 3-Piece: Carapace Counter (Reflect damage back via DamagePipeline.ReflectDamage)
                     if (ctx.Attacker != null && AttunementManager.HasActiveSetBonus(player, SetId.TheHiveChitin, 3))
                     {
-                        if (DamagePipeline.ReflectDamage(player, ctx.Attacker, ctx, 0.50f, DamageType.Blunt, "Carapace Counter"))
+                        float reflectFrac = ModConfig.Set_HiveChitin_3pc_ReflectPercent.Value * 0.01f;
+                        if (DamagePipeline.ReflectDamage(player, ctx.Attacker, ctx, reflectFrac, DamageType.Blunt, "Carapace Counter"))
                         {
-                            FeedbackManager.TriggerCarapaceCounter(ctx.Attacker, rawIncoming * 0.50f);
-                            player.Message(MessageHud.MessageType.TopLeft, "<color=#00FFFF><b>Carapace Counter: Reflected 50% damage!</b></color>");
+                            FeedbackManager.TriggerCarapaceCounter(ctx.Attacker, rawIncoming * reflectFrac);
+                            player.Message(MessageHud.MessageType.TopLeft, $"<color=#00FFFF><b>Carapace Counter: Reflected {ModConfig.Set_HiveChitin_3pc_ReflectPercent.Value:0}% damage!</b></color>");
                         }
                     }
                 }
@@ -165,7 +169,7 @@ namespace RestedRites.Services
             // The Gelatinous Horde 3-Piece: Slime Splash (Chills Melee Attackers via ApplyOnHitStatus)
             if (ctx.Attacker != null && !ctx.Hit.m_ranged && AttunementManager.HasActiveSetBonus(player, SetId.TheGelatinousHorde, 3))
             {
-                DamagePipeline.ApplyOnHitStatus(ctx.Attacker, "Frost", 0f, 4f, player);
+                DamagePipeline.ApplyOnHitStatus(ctx.Attacker, "Frost", 0f, ModConfig.Set_GelatinousHorde_3pc_ChillDuration.Value, player);
             }
         }
 
@@ -176,7 +180,9 @@ namespace RestedRites.Services
             // Vile (Last Stand): Survive lethal damage & heal (persisted across relogs via ProcCooldownManager)
             if (AttunementManager.TryGetActivePower(player, TrophyId.Vile, out float vileBonus))
             {
-                float cd = AttunementManager.HasActiveSetBonus(player, SetId.TheDraugrRevenants, 3) ? 300f : 600f;
+                float cd = AttunementManager.HasActiveSetBonus(player, SetId.TheDraugrRevenants, 3)
+                    ? ModConfig.Set_DraugrRevenants_3pc_LastStandCooldownSeconds.Value
+                    : ModConfig.Vile_CooldownSeconds.Value;
                 if (ProcCooldownManager.TryTrigger(player, "RestedRites_LastStand", cd, persist: true))
                 {
                     // Clamps lethal blow to 1 HP
@@ -207,7 +213,7 @@ namespace RestedRites.Services
             if (AttunementManager.HasActiveSetBonus(player, SetId.TheBloodbound, 3))
             {
                 s_bloodboundEmpowered = true;
-                player.Message(MessageHud.MessageType.TopLeft, "<color=#FF4500><b>Bloodbound: Next attack deals 2x damage!</b></color>");
+                player.Message(MessageHud.MessageType.TopLeft, $"<color=#FF4500><b>Bloodbound: Next attack deals {ModConfig.Set_Bloodbound_3pc_DamageMultiplier.Value:0.#}x damage!</b></color>");
             }
         }
 
@@ -244,10 +250,10 @@ namespace RestedRites.Services
             if (target != null && AttunementManager.TryGetActivePower(attacker, TrophyId.Growth, out float tarPower))
             {
                 bool isRanged = ctx.Hit.m_ranged;
-                float chance = isRanged ? tarPower : 40f;
+                float chance = isRanged ? tarPower : ModConfig.Growth_TarProcChanceLight.Value;
                 if (UnityEngine.Random.Range(0f, 100f) < chance)
                 {
-                    DamagePipeline.ApplyOnHitStatus(target, "Tarred", 0f, 8f, attacker);
+                    DamagePipeline.ApplyOnHitStatus(target, "Tarred", 0f, ModConfig.Growth_TarDuration.Value, attacker);
                     FeedbackManager.TriggerTarProc(target);
                 }
             }
@@ -256,10 +262,10 @@ namespace RestedRites.Services
             if (target != null && AttunementManager.TryGetActivePower(attacker, TrophyId.FrostBlob, out float frostPower))
             {
                 bool isRanged = ctx.Hit.m_ranged;
-                float chance = isRanged ? frostPower : 40f;
+                float chance = isRanged ? frostPower : ModConfig.FrostBlob_ChillProcChanceLight.Value;
                 if (UnityEngine.Random.Range(0f, 100f) < chance)
                 {
-                    DamagePipeline.ApplyOnHitStatus(target, "Frost", 0f, 8f, attacker);
+                    DamagePipeline.ApplyOnHitStatus(target, "Frost", 0f, ModConfig.FrostBlob_ChillDuration.Value, attacker);
                     FeedbackManager.TriggerFrostProc(target);
                 }
             }

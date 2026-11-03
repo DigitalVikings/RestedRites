@@ -286,7 +286,7 @@ namespace RestedRites.Services
 
             if (ModConfig.EnableCombatFloatingText.Value && DamageText.instance != null)
             {
-                DamageText.instance.ShowText(DamageText.TextType.Blocked, player.transform.position + Vector3.up * 0.5f, "CARAPACE WARD (-80%)", true);
+                DamageText.instance.ShowText(DamageText.TextType.Blocked, player.transform.position + Vector3.up * 0.5f, $"CARAPACE WARD (-{ModConfig.SeekerSoldier_DamageMitigation.Value:0}%)", true);
             }
         }
 
@@ -355,7 +355,7 @@ namespace RestedRites.Services
 
             if (damage > 0.1f)
             {
-                var colliders = Physics.OverlapSphere(position, 4.0f);
+                var colliders = Physics.OverlapSphere(position, ModConfig.Brenna_BlastRadius.Value);
                 var damaged = new HashSet<Character>();
                 for (int i = 0; i < colliders.Length; i++)
                 {

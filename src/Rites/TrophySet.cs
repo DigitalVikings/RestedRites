@@ -11,13 +11,43 @@ namespace RestedRites.Rites
         public SetId Id { get; }
         public string Name { get; }
         public TrophyId[] Members { get; }
-        public string? TwoPieceBonus { get; }
-        public string? ThreePieceBonus { get; }
-        public string? FourPieceBonus { get; }
+
+        public string? TwoPieceBonus => _twoPieceBonusGetter != null ? _twoPieceBonusGetter() : _twoPieceBonus;
+        public string? ThreePieceBonus => _threePieceBonusGetter != null ? _threePieceBonusGetter() : _threePieceBonus;
+        public string? FourPieceBonus => _fourPieceBonusGetter != null ? _fourPieceBonusGetter() : _fourPieceBonus;
+
+        private readonly string? _twoPieceBonus;
+        private readonly Func<string>? _twoPieceBonusGetter;
+        private readonly string? _threePieceBonus;
+        private readonly Func<string>? _threePieceBonusGetter;
+        private readonly string? _fourPieceBonus;
+        private readonly Func<string>? _fourPieceBonusGetter;
 
         public SetBonusModifierFactory? TwoPieceModifiers { get; }
         public SetBonusModifierFactory? ThreePieceModifiers { get; }
         public SetBonusModifierFactory? FourPieceModifiers { get; }
+
+        public TrophySet(
+            SetId id,
+            string name,
+            TrophyId[] members,
+            Func<string>? twoPieceBonusGetter = null,
+            SetBonusModifierFactory? twoPieceModifiers = null,
+            Func<string>? threePieceBonusGetter = null,
+            SetBonusModifierFactory? threePieceModifiers = null,
+            Func<string>? fourPieceBonusGetter = null,
+            SetBonusModifierFactory? fourPieceModifiers = null)
+        {
+            Id = id;
+            Name = name;
+            Members = members;
+            _twoPieceBonusGetter = twoPieceBonusGetter;
+            TwoPieceModifiers = twoPieceModifiers;
+            _threePieceBonusGetter = threePieceBonusGetter;
+            ThreePieceModifiers = threePieceModifiers;
+            _fourPieceBonusGetter = fourPieceBonusGetter;
+            FourPieceModifiers = fourPieceModifiers;
+        }
 
         public TrophySet(
             SetId id,
@@ -33,11 +63,11 @@ namespace RestedRites.Rites
             Id = id;
             Name = name;
             Members = members;
-            TwoPieceBonus = twoPieceBonus;
+            _twoPieceBonus = twoPieceBonus;
             TwoPieceModifiers = twoPieceModifiers;
-            ThreePieceBonus = threePieceBonus;
+            _threePieceBonus = threePieceBonus;
             ThreePieceModifiers = threePieceModifiers;
-            FourPieceBonus = fourPieceBonus;
+            _fourPieceBonus = fourPieceBonus;
             FourPieceModifiers = fourPieceModifiers;
         }
 

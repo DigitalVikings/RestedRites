@@ -33,13 +33,13 @@ namespace RestedRites.Patches
 
         public static int GetComfortLevel(SE_Rested? rested)
         {
-            if (rested != null && RestedComfortMap.TryGetValue(rested, out int cached) && cached > 0)
-            {
-                return cached;
-            }
-
             if (rested?.m_character is Player player)
             {
+                int active = RestedBuffManager.GetActiveComfort(player);
+                if (active > 0)
+                {
+                    return active;
+                }
                 int c = SE_Rested.CalculateComfortLevel(player.InShelter(), player.transform.position);
                 if (c > 1)
                 {
@@ -50,7 +50,17 @@ namespace RestedRites.Patches
 
             if (Player.m_localPlayer != null)
             {
+                int active = RestedBuffManager.GetActiveComfort(Player.m_localPlayer);
+                if (active > 0)
+                {
+                    return active;
+                }
                 return SE_Rested.CalculateComfortLevel(Player.m_localPlayer.InShelter(), Player.m_localPlayer.transform.position);
+            }
+
+            if (rested != null && RestedComfortMap.TryGetValue(rested, out int cached) && cached > 0)
+            {
+                return cached;
             }
 
             return 1;
@@ -65,7 +75,7 @@ namespace RestedRites.Patches
             }
 
             float baseSeconds = ModConfig.BaseDurationMinutes.Value * 60f;
-            float perComfort = hasAbomination ? 60f : ModConfig.DurationPerComfortSeconds.Value;
+            float perComfort = hasAbomination ? ModConfig.Abomination_DurationPerComfortSeconds.Value : ModConfig.DurationPerComfortSeconds.Value;
             return baseSeconds + (c - 1) * perComfort;
         }
 
@@ -78,49 +88,36 @@ namespace RestedRites.Patches
                 return true;
             }
 
-            int liveComfort = 1;
-            if (__instance.m_character is Player player)
-            {
-                liveComfort = Math.Max(player.GetComfortLevel(), SE_Rested.CalculateComfortLevel(player.InShelter(), player.transform.position));
-            }
-            else if (Player.m_localPlayer != null)
-            {
-                liveComfort = Math.Max(Player.m_localPlayer.GetComfortLevel(), SE_Rested.CalculateComfortLevel(Player.m_localPlayer.InShelter(), Player.m_localPlayer.transform.position));
-            }
-
-            // Maintain highest comfort achieved while this Rested buff is active.
-            // Walking outside into lower comfort must never truncate or downgrade an already earned Rested buff.
-            int currentComfort = 1;
-            if (RestedComfortMap.TryGetValue(__instance, out int cachedComfort) && cachedComfort > 0)
-            {
-                currentComfort = cachedComfort;
-            }
-
-            if (liveComfort > currentComfort)
-            {
-                currentComfort = liveComfort;
-                RestedComfortMap[__instance] = currentComfort;
-            }
-            else if (cachedComfort == 0 && liveComfort > 0)
-            {
-                currentComfort = liveComfort;
-                RestedComfortMap[__instance] = currentComfort;
-            }
-
             var targetPlayer = __instance.m_character as Player ?? Player.m_localPlayer;
-            bool hasAbomination = HasAbominationRite(targetPlayer, currentComfort);
-            float newTtl = CalculateRestedDuration(currentComfort, hasAbomination);
+            if (targetPlayer == null) return true;
 
-            float remaining = Mathf.Max(0f, __instance.GetRemaningTime());
-            // Upgrade m_ttl if the new comfort produces a duration longer than remaining time,
-            // or if the buff is being freshly initialized / reset.
-            if (newTtl > remaining || __instance.m_ttl <= 0f)
+            int liveComfort = Math.Max(targetPlayer.GetComfortLevel(), SE_Rested.CalculateComfortLevel(targetPlayer.InShelter(), targetPlayer.transform.position));
+            if (liveComfort < 1) liveComfort = 1;
+
+            // Record this comfort tier in the multi-tier step-down manager
+            RestedBuffManager.RecordComfortRest(targetPlayer, liveComfort);
+
+            // Active tier is the highest unexpired tier
+            int activeComfort = RestedBuffManager.GetHighestActiveComfort(targetPlayer, RestedBuffManager.GetNow(), out float remainingSeconds);
+            if (activeComfort < 1) activeComfort = liveComfort;
+
+            RestedComfortMap[__instance] = activeComfort;
+
+            bool hasAbomination = HasAbominationRite(targetPlayer, activeComfort);
+            AbominationActiveMap[__instance] = hasAbomination;
+
+            if (RestedBuffManager.TryGetTierData(targetPlayer, activeComfort, out var data) && data.OriginalDuration > 0f)
             {
+                __instance.m_ttl = data.OriginalDuration;
+                float elapsed = Mathf.Max(0f, data.OriginalDuration - remainingSeconds);
+                StatusEffectTimeRef(__instance) = elapsed;
+            }
+            else
+            {
+                float newTtl = CalculateRestedDuration(activeComfort, hasAbomination);
                 __instance.m_ttl = newTtl;
                 StatusEffectTimeRef(__instance) = 0f;
             }
-
-            AbominationActiveMap[__instance] = hasAbomination;
 
             ApplyCustomModifiers(__instance, targetPlayer);
             return false;
@@ -159,9 +156,14 @@ namespace RestedRites.Patches
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(SE_Rested.UpdateStatusEffect), typeof(float))]
-        public static void UpdateStatusEffect_Postfix(SE_Rested __instance)
+        public static void UpdateStatusEffect_Postfix(SE_Rested __instance, float dt)
         {
-            ApplyCustomModifiers(__instance, __instance.m_character as Player ?? Player.m_localPlayer);
+            var player = __instance.m_character as Player ?? Player.m_localPlayer;
+            if (player != null)
+            {
+                RestedBuffManager.Update(__instance, player, dt);
+                ApplyCustomModifiers(__instance, player);
+            }
         }
 
         public static void OnRestedStop(SE_Rested rested)
@@ -170,6 +172,14 @@ namespace RestedRites.Patches
             {
                 RestedComfortMap.Remove(rested);
                 AbominationActiveMap.Remove(rested);
+                if (rested.m_character is Player player)
+                {
+                    RestedBuffManager.Clear(player);
+                }
+                else if (Player.m_localPlayer != null)
+                {
+                    RestedBuffManager.Clear(Player.m_localPlayer);
+                }
             }
 
             if (Player.m_localPlayer != null)

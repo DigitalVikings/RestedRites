@@ -21,18 +21,75 @@ namespace RestedRites.Rites
 
         public static void ReloadTable()
         {
+            if (ModConfig.ProgressionType.Value == ProgressionModel.Custom)
+            {
+                Array.Clear(s_table, 0, s_table.Length);
+                for (int c = 1; c <= MaxComfortLevels; c++)
+                {
+                    string rowStr = ModConfig.CustomComfortRows[c]?.Value ?? ModConfig.DefaultReservoirRows[c - 1];
+                    ParseRow(c, rowStr);
+                }
+                s_initialized = true;
+                return;
+            }
+
+            if (ModConfig.ProgressionType.Value == ProgressionModel.LinearFormula)
+            {
+                Array.Clear(s_table, 0, s_table.Length);
+                CalculateLinearFormulaTable();
+                s_initialized = true;
+                return;
+            }
+
             string rawTable = ModConfig.ProgressionType.Value switch
             {
                 ProgressionModel.Reservoir => ModConfig.DefaultReservoirTable,
                 ProgressionModel.Uniform => ModConfig.DefaultUniformTable,
-                ProgressionModel.Custom => string.IsNullOrWhiteSpace(ModConfig.CustomProgressionTable.Value)
-                    ? ModConfig.DefaultReservoirTable
-                    : ModConfig.CustomProgressionTable.Value,
                 _ => ModConfig.DefaultReservoirTable
             };
 
             ParseTable(rawTable);
             s_initialized = true;
+        }
+
+        private static void CalculateLinearFormulaTable()
+        {
+            int cp1 = ModConfig.Checkpoint1.Value;
+            int cp2 = ModConfig.Checkpoint2.Value;
+            int cp3 = ModConfig.Checkpoint3.Value;
+            int cp4 = ModConfig.Checkpoint4.Value;
+            float inc = ModConfig.PowerIncrement.Value * 100f;
+
+            for (int c = 1; c <= MaxComfortLevels; c++)
+            {
+                float extraBudget = Math.Max(0, c - 1) * inc;
+
+                if (c >= cp1)
+                {
+                    s_table[c, 0] = 100f;
+                }
+
+                float remaining = extraBudget;
+
+                if (c >= cp2 && remaining > 0f)
+                {
+                    float slot2 = Math.Min(50f, remaining);
+                    s_table[c, 1] = slot2;
+                    remaining -= slot2;
+                }
+
+                if (c >= cp3 && remaining > 0f)
+                {
+                    float slot3 = Math.Min(50f, remaining);
+                    s_table[c, 2] = slot3;
+                    remaining -= slot3;
+                }
+
+                if (c >= cp4 && remaining > 0f)
+                {
+                    s_table[c, 3] = remaining;
+                }
+            }
         }
 
         private static void ParseTable(string raw)
@@ -50,20 +107,26 @@ namespace RestedRites.Rites
                     continue;
                 }
 
-                int colonIdx = trimmed.IndexOf(':');
-                string valuesPart = colonIdx >= 0 ? trimmed.Substring(colonIdx + 1) : trimmed;
-
-                string[] parts = valuesPart.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                for (int slot = 0; slot < MaxSlots && slot < parts.Length; slot++)
-                {
-                    if (float.TryParse(parts[slot], NumberStyles.Float, CultureInfo.InvariantCulture, out float pct))
-                    {
-                        s_table[comfortIndex, slot] = Mathf.Clamp(pct, 0f, 100f);
-                    }
-                }
-
+                ParseRow(comfortIndex, trimmed);
                 comfortIndex++;
                 if (comfortIndex > MaxComfortLevels) break;
+            }
+        }
+
+        private static void ParseRow(int comfortIndex, string rowStr)
+        {
+            if (string.IsNullOrWhiteSpace(rowStr) || comfortIndex < 1 || comfortIndex > MaxComfortLevels) return;
+
+            int colonIdx = rowStr.IndexOf(':');
+            string valuesPart = colonIdx >= 0 ? rowStr.Substring(colonIdx + 1) : rowStr;
+
+            string[] parts = valuesPart.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int slot = 0; slot < MaxSlots && slot < parts.Length; slot++)
+            {
+                if (float.TryParse(parts[slot], NumberStyles.Float, CultureInfo.InvariantCulture, out float pct))
+                {
+                    s_table[comfortIndex, slot] = Mathf.Clamp(pct, 0f, 100f);
+                }
             }
         }
 
