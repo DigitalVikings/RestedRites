@@ -89,9 +89,8 @@ namespace RestedRites.Rites
             }
             if (Id == TrophyId.Abomination)
             {
-                float sec = ModConfig.Abomination_DurationPerComfortSeconds.Value;
-                string durationStr = (sec >= 60f && sec % 60f == 0f) ? $"{sec / 60f:0}m" : $"{sec:0}s";
-                return $"+{durationStr} Rested Duration per Comfort Level";
+                float scaledDuration = GetCalculatedMagnitude(playerComfort, slotIndex);
+                return $"+{scaledDuration:0.#}% Rested Duration";
             }
             if (Id == TrophyId.Wraith)
             {
@@ -137,9 +136,8 @@ namespace RestedRites.Rites
             }
             if (Id == TrophyId.Abomination)
             {
-                float sec = ModConfig.Abomination_DurationPerComfortSeconds.Value;
-                string durationStr = (sec >= 60f && sec % 60f == 0f) ? $"{sec / 60f:0}m" : $"{sec:0}s";
-                return $"+{durationStr} Rested Duration per Comfort Level";
+                float bonusPct = ModConfig.Abomination_DurationBonusPercent.Value;
+                return $"+{bonusPct:0.#}% Rested Duration";
             }
             if (Id == TrophyId.Wraith)
             {

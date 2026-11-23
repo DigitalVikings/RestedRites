@@ -8,7 +8,7 @@
     <AssemblyName>RestedRites</AssemblyName>
     <RootNamespace>RestedRites</RootNamespace>
     <Product>RestedRites</Product>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <Authors>DigitalVikings</Authors>
     <LangVersion>11</LangVersion>
     <Nullable>enable</Nullable>
@@ -31,6 +31,11 @@
     <ProjectReference Include="..\VikingLib\VikingLib.csproj">
       <Private>false</Private>
     </ProjectReference>
+  </ItemGroup>
+
+  <!-- Embedded Assets -->
+  <ItemGroup>
+    <EmbeddedResource Include="assets\**\*" />
   </ItemGroup>
 
   <!-- Game and Unity Assemblies -->
@@ -85,6 +90,10 @@
     </Reference>
     <Reference Include="UnityEngine.InputLegacyModule">
       <HintPath>$(ValheimManagedPath)\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(ValheimManagedPath)\UnityEngine.ImageConversionModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Jotunn">

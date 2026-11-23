@@ -341,9 +341,21 @@ namespace RestedRites.Services
 
         public static void TriggerSpeedBoost(Player player)
         {
+            TriggerPredatorsRushActivation(player);
+        }
+
+        public static void TriggerPredatorsRushActivation(Player player)
+        {
             if (!ModConfig.EnableSensoryFeedback.Value || player == null) return;
 
-            SpawnEffect("sfx_frozenking_charge_whoosh", player.transform.position, Quaternion.identity, "sfx_club_swing");
+            Vector3 pos = player.transform.position;
+            if (pos == Vector3.zero) return;
+
+            // Visual effect: Native haste speed aura/trails with LightFoot fallback
+            SpawnEffect("vfx_MeadHasty", pos, Quaternion.identity, 2.5f, "vfx_LightFoot", "vfx_Frost");
+
+            // Audio effect: Subtle agile leap / stamina activation, NOT repeating charge whoosh
+            SpawnEffect("sfx_fenring_jump_start", pos, Quaternion.identity, "sfx_Potion_stamina_Start");
         }
 
 

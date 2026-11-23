@@ -2,6 +2,15 @@
 
 All notable changes to **RestedRites** will be documented in this file.
 
+## [0.4.0] - 2026-11-23
+
+### Added
+- **Unified VikingHub Integration**: Added a dedicated **Rites** tab inside the centralized VikingHub window to browse active trophy rites, set synergies, and comfort scaling.
+- **Expanded Trophy Roster**: Expanded the trophy roster from 55 to 59 rites with refreshed Leech rite balance tuning.
+
+### Changed
+- **Rested Buff & Stat Integration**: Improved rested buff synchronization, HUD display, and stat scaling on VikingLib v0.4.0.
+
 ## [0.3.0] - 2026-11-03
 
 ### Added
@@ -27,6 +36,7 @@ All notable changes to **RestedRites** will be documented in this file.
 
 ### Changed
 - **55-Creature Rite & Set Synergy Rebalance**: Recalibrated rite power and set synergy bonuses across all biome trophies to align with canonical VikingLib stat tokens.
+- **The Draugr Revenants 2-Piece Rework**: Landing a sneak attack now grants Revenant's Fury (+20% Attack Speed and -30% Physical damage taken for 10s) with a custom HUD buff icon.
 
 ## [0.1.0] - 2026-10-25
 

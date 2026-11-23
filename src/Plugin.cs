@@ -4,6 +4,8 @@ using HarmonyLib;
 using Jotunn.Utils;
 using RestedRites.Configuration;
 using RestedRites.Patches;
+using RestedRites.UI;
+using VikingLib.UI.Hub;
 
 namespace RestedRites
 {
@@ -15,7 +17,7 @@ namespace RestedRites
     {
         public const string ModGuid = "com.digitalvikings.restedrites";
         public const string ModName = "RestedRites";
-        public const string ModVersion = "0.3.0";
+        public const string ModVersion = "0.4.0";
 
         internal static ManualLogSource Log = null!;
         private Harmony _harmony = null!;
@@ -33,6 +35,9 @@ namespace RestedRites
 
             // Initialize VikingLib adapter and pipeline subscriptions
             RestedRites.Services.RestedRitesStatAdapter.Init();
+
+            // Register Rites tab in VikingHub
+            VikingHubRegistry.RegisterTab(new RitesHubTab());
 
             // Apply Harmony patches
             _harmony = new Harmony(ModGuid);
@@ -57,6 +62,7 @@ namespace RestedRites
 
         private void OnDestroy()
         {
+            VikingHubRegistry.UnregisterTab(RitesHubTab.TabId);
             _harmony?.UnpatchSelf();
         }
     }

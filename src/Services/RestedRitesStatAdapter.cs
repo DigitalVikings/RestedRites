@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 using VikingLib.Combat;
 using VikingLib.Stats;
+using VikingLib.StatusEffects;
 using VikingLib.UI;
 using RestedRites.Configuration;
 using RestedRites.Patches;
@@ -13,14 +15,20 @@ namespace RestedRites.Services
     public static class RestedRitesStatAdapter
     {
         public const string OwnerKey = "RestedRites";
+        public const string RevenantFrenzyId = "RestedRites_RevenantFrenzy";
+        public const string PredatorsRushId = "RestedRites_PredatorsRush";
 
         private static bool _initialized = false;
         private static bool s_bloodboundEmpowered = false;
+        private static Sprite? s_revenantFrenzyIcon;
+        private static Sprite? s_predatorsRushIcon;
 
         public static void Init()
         {
             if (_initialized) return;
             _initialized = true;
+
+            RegisterStatusEffects();
 
             // 1. Pipeline Phase 1: Attacker Modifiers
             DamagePipeline.RegisterHandler(DamagePhase.AttackerModifiers, 50, OnAttackerModifiers);
@@ -37,11 +45,97 @@ namespace RestedRites.Services
             // 5. Pipeline OnCriticalHit: Brenna Fireball Blast
             DamagePipeline.OnCriticalHit += OnCriticalHit;
 
-            // 6. Pipeline Phase 6: PostHitProcs (Fenring, Tar, Chill)
+            // 6. Pipeline Phase 6: PostHitProcs (Fenring, Tar, Chill, Draugr Revenants)
             DamagePipeline.RegisterHandler(DamagePhase.PostHitProcs, 50, OnPostHitProcs);
 
             // 7. Compendium: Register custom 'Rested Rites' category in Hugin's Compendium
             CharacterStatsGlossaryPanel.RegisterCustomCategory("Rested Rites", ProvideGlossaryCategory, priority: 50);
+        }
+
+        private static void RegisterStatusEffects()
+        {
+            float atkSpeedFrac = ModConfig.Set_DraugrRevenants_2pc_AttackSpeed.Value * 0.01f;
+            float physRedFrac = Mathf.Clamp(ModConfig.Set_DraugrRevenants_2pc_PhysicalReduction.Value * 0.01f, 0f, 0.99f);
+            float physMult = 1.0f - physRedFrac;
+            float duration = ModConfig.Set_DraugrRevenants_2pc_Duration.Value;
+
+            StatusEffectBuilder.Create(RevenantFrenzyId)
+                .WithName("Revenant's Fury")
+                .WithTooltip($"+{ModConfig.Set_DraugrRevenants_2pc_AttackSpeed.Value:0}% Attack Speed, -{ModConfig.Set_DraugrRevenants_2pc_PhysicalReduction.Value:0}% Physical damage taken")
+                .WithIcon(GetRevenantFrenzyIcon())
+                .WithDuration(duration)
+                .WithMaxStacks(1, StackPolicy.RefreshDurationOnly)
+                .WithIncreasedModifier(CharacterStats.AttackSpeed, atkSpeedFrac, "Revenant's Fury")
+                .WithMultiplierModifier(CharacterStats.ResistancePhysical, physMult, "Revenant's Fury")
+                .BuildAndRegister();
+
+            float fenringSpeedFrac = ModConfig.Fenring_MoveSpeed.Value * 0.01f;
+            float fenringDuration = ModConfig.Fenring_Duration.Value;
+
+            StatusEffectBuilder.Create(PredatorsRushId)
+                .WithName("Predator's Rush")
+                .WithTooltip($"+{ModConfig.Fenring_MoveSpeed.Value:0}% Movement Speed")
+                .WithIcon(GetPredatorsRushIcon())
+                .WithDuration(fenringDuration)
+                .WithMaxStacks(1, StackPolicy.RefreshDurationOnly)
+                .WithIncreasedModifier(CharacterStats.JogSpeed, fenringSpeedFrac, "Predator's Rush")
+                .WithIncreasedModifier(CharacterStats.RunSpeed, fenringSpeedFrac, "Predator's Rush")
+                .WithIncreasedModifier(CharacterStats.WalkSpeed, fenringSpeedFrac, "Predator's Rush")
+                .BuildAndRegister();
+        }
+
+        public static Sprite? GetPredatorsRushIcon()
+        {
+            if (s_predatorsRushIcon != null) return s_predatorsRushIcon;
+
+            if (ObjectDB.instance != null)
+            {
+                var item = ObjectDB.instance.GetItemPrefab("TrophyFenring")?.GetComponent<ItemDrop>();
+                if (item != null && item.m_itemData.m_shared.m_icons != null && item.m_itemData.m_shared.m_icons.Length > 0 && item.m_itemData.m_shared.m_icons[0] != null)
+                {
+                    s_predatorsRushIcon = item.m_itemData.m_shared.m_icons[0];
+                    return s_predatorsRushIcon;
+                }
+
+                var wolfItem = ObjectDB.instance.GetItemPrefab("TrophyWolf")?.GetComponent<ItemDrop>();
+                if (wolfItem != null && wolfItem.m_itemData.m_shared.m_icons != null && wolfItem.m_itemData.m_shared.m_icons.Length > 0 && wolfItem.m_itemData.m_shared.m_icons[0] != null)
+                {
+                    s_predatorsRushIcon = wolfItem.m_itemData.m_shared.m_icons[0];
+                    return s_predatorsRushIcon;
+                }
+            }
+
+            return StatusEffectIconFactory.GetBerserkIcon();
+        }
+
+        public static Sprite? GetRevenantFrenzyIcon()
+        {
+            if (s_revenantFrenzyIcon != null) return s_revenantFrenzyIcon;
+
+            // 1. Load from embedded assembly resource
+            try
+            {
+                var asm = Assembly.GetExecutingAssembly();
+                using var stream = asm.GetManifestResourceStream("RestedRites.assets.icons.se_revenant_frenzy.png");
+                if (stream != null)
+                {
+                    byte[] buffer = new byte[stream.Length];
+                    stream.Read(buffer, 0, buffer.Length);
+
+                    var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                    if (ImageConversion.LoadImage(tex, buffer))
+                    {
+                        tex.filterMode = FilterMode.Bilinear;
+                        tex.wrapMode = TextureWrapMode.Clamp;
+                        s_revenantFrenzyIcon = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+                        if (s_revenantFrenzyIcon != null) return s_revenantFrenzyIcon;
+                    }
+                }
+            }
+            catch { }
+
+            // 2. Fallback to procedural icon
+            return StatusEffectIconFactory.GetBerserkIcon();
         }
 
         public static void SyncPlayer(Player? player)
@@ -217,9 +311,21 @@ namespace RestedRites.Services
             }
         }
 
+        private static bool IsValidHostileCombatTarget(Character? attacker, Character? target, DamageContext ctx)
+        {
+            if (attacker == null || target == null) return false;
+            if (target == attacker) return false;
+            if (target.IsPlayer()) return false;
+            if (target.IsTamed()) return false;
+            if (!BaseAI.IsEnemy(attacker, target)) return false;
+            if (ctx.GetTotalDamage() <= 0.001f && ctx.Hit.GetTotalDamage() <= 0.001f) return false;
+            return true;
+        }
+
         private static void OnCriticalHit(Character attacker, Character victim, DamageContext ctx)
         {
             if (attacker is not Player player || player != Player.m_localPlayer) return;
+            if (!IsValidHostileCombatTarget(player, victim, ctx)) return;
 
             // Brenna (Brenna's Pyre): Crits & Sneak Hits trigger an AoE Fireball Blast
             if (AttunementManager.TryGetActivePower(player, TrophyId.Brenna, out float brennaPower))
@@ -239,15 +345,76 @@ namespace RestedRites.Services
             if (ctx.Attacker is not Player attacker || attacker != Player.m_localPlayer) return;
 
             var target = ctx.Target;
+            bool isHostileEnemy = IsValidHostileCombatTarget(attacker, target, ctx);
+
+            // The Draugr Revenants 2-Piece: Landing a sneak attack grants Revenant's Fury (+20% Attack Speed, -30% Physical damage taken for 10s)
+            if (isHostileEnemy && ctx.Flags.HasFlag(DamageFlags.Backstab) && AttunementManager.HasActiveSetBonus(attacker, SetId.TheDraugrRevenants, 2))
+            {
+                float duration = ModConfig.Set_DraugrRevenants_2pc_Duration.Value;
+                var def = StatusEffectRegistry.GetDefinition(RevenantFrenzyId);
+                if (def != null)
+                {
+                    float atkSpeedFrac = ModConfig.Set_DraugrRevenants_2pc_AttackSpeed.Value * 0.01f;
+                    float physRedFrac = Mathf.Clamp(ModConfig.Set_DraugrRevenants_2pc_PhysicalReduction.Value * 0.01f, 0f, 0.99f);
+                    float physMult = 1.0f - physRedFrac;
+
+                    def.BaseDuration = duration;
+                    def.Tooltip = $"+{ModConfig.Set_DraugrRevenants_2pc_AttackSpeed.Value:0}% Attack Speed, -{ModConfig.Set_DraugrRevenants_2pc_PhysicalReduction.Value:0}% Physical damage taken";
+                    def.Modifiers.Clear();
+                    def.Modifiers.Add(new StatModifierBlueprint(CharacterStats.AttackSpeed.Type, ModifierTier.IncreasedPercent, atkSpeedFrac, "Revenant's Fury"));
+                    def.Modifiers.Add(new StatModifierBlueprint(CharacterStats.ResistancePhysical.Type, ModifierTier.Multiplier, physMult, "Revenant's Fury"));
+                }
+
+                var applied = StatusEffectRegistry.Apply(attacker, RevenantFrenzyId, stacks: 1, customDuration: duration);
+                if (applied is VikingStatusEffect vse)
+                {
+                    vse.m_tooltip = $"+{ModConfig.Set_DraugrRevenants_2pc_AttackSpeed.Value:0}% Attack Speed, -{ModConfig.Set_DraugrRevenants_2pc_PhysicalReduction.Value:0}% Physical damage taken";
+                }
+            }
 
             // Fenring (Predator's Rush): +Speed on Hit
-            if (AttunementManager.TryGetActivePower(attacker, TrophyId.Fenring, out _))
+            if (isHostileEnemy && AttunementManager.TryGetActivePower(attacker, TrophyId.Fenring, out float fenringPower))
             {
-                FeedbackManager.TriggerSpeedBoost(attacker);
+                float duration = ModConfig.Fenring_Duration.Value;
+                float speedFrac = fenringPower * 0.01f;
+                var def = StatusEffectRegistry.GetDefinition(PredatorsRushId);
+                var icon = GetPredatorsRushIcon();
+
+                if (def != null)
+                {
+                    def.BaseDuration = duration;
+                    def.Tooltip = $"+{fenringPower:0}% Movement Speed";
+                    if (icon != null)
+                    {
+                        def.Icon = icon;
+                    }
+                    def.Modifiers.Clear();
+                    def.Modifiers.Add(new StatModifierBlueprint(CharacterStats.JogSpeed.Type, ModifierTier.IncreasedPercent, speedFrac, "Predator's Rush"));
+                    def.Modifiers.Add(new StatModifierBlueprint(CharacterStats.RunSpeed.Type, ModifierTier.IncreasedPercent, speedFrac, "Predator's Rush"));
+                    def.Modifiers.Add(new StatModifierBlueprint(CharacterStats.WalkSpeed.Type, ModifierTier.IncreasedPercent, speedFrac, "Predator's Rush"));
+                }
+
+                int rushHash = PredatorsRushId.GetStableHashCode();
+                bool wasActive = attacker.GetSEMan()?.HaveStatusEffect(rushHash) == true;
+
+                var applied = StatusEffectRegistry.Apply(attacker, PredatorsRushId, stacks: 1, customDuration: duration);
+                if (applied is VikingStatusEffect vse)
+                {
+                    vse.m_tooltip = $"+{fenringPower:0}% Movement Speed";
+                    if (icon != null)
+                    {
+                        vse.m_icon = icon;
+                    }
+                }
+
+                if (!wasActive)
+                {
+                    FeedbackManager.TriggerPredatorsRushActivation(attacker);
+                }
             }
 
             // Growth (Tar Coating): Heavy/ranged or light proc chance via ApplyOnHitStatus
-            if (target != null && AttunementManager.TryGetActivePower(attacker, TrophyId.Growth, out float tarPower))
+            if (isHostileEnemy && target != null && AttunementManager.TryGetActivePower(attacker, TrophyId.Growth, out float tarPower))
             {
                 bool isRanged = ctx.Hit.m_ranged;
                 float chance = isRanged ? tarPower : ModConfig.Growth_TarProcChanceLight.Value;
@@ -259,7 +426,7 @@ namespace RestedRites.Services
             }
 
             // Frost Blob (Numbing Touch): Heavy/ranged or light proc chance via ApplyOnHitStatus
-            if (target != null && AttunementManager.TryGetActivePower(attacker, TrophyId.FrostBlob, out float frostPower))
+            if (isHostileEnemy && target != null && AttunementManager.TryGetActivePower(attacker, TrophyId.FrostBlob, out float frostPower))
             {
                 bool isRanged = ctx.Hit.m_ranged;
                 float chance = isRanged ? frostPower : ModConfig.FrostBlob_ChillProcChanceLight.Value;

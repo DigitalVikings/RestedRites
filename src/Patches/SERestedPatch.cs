@@ -15,24 +15,22 @@ namespace RestedRites.Patches
             AccessTools.FieldRefAccess<StatusEffect, float>("m_time");
 
         private static readonly Dictionary<SE_Rested, int> RestedComfortMap = new();
-        private static readonly Dictionary<SE_Rested, bool> AbominationActiveMap = new();
-
-        public static bool HasAbominationRite(Player? player, int comfortLevel)
-        {
-            if (player == null) return false;
-            var activeEntries = AttunementManager.GetActiveEntries(player, comfortLevel);
-            for (int i = 0; i < activeEntries.Count; i++)
-            {
-                if (RiteDatabase.TryGetRite(activeEntries[i].PrefabName, out var rite) && rite.Id == TrophyId.Abomination)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
 
         public static int GetComfortLevel(SE_Rested? rested)
         {
+            if (!ModConfig.ModEnabled.Value)
+            {
+                if (rested?.m_character is Player vanillaPlayer)
+                {
+                    return SE_Rested.CalculateComfortLevel(vanillaPlayer.InShelter(), vanillaPlayer.transform.position);
+                }
+                if (Player.m_localPlayer != null)
+                {
+                    return SE_Rested.CalculateComfortLevel(Player.m_localPlayer.InShelter(), Player.m_localPlayer.transform.position);
+                }
+                return 1;
+            }
+
             if (rested?.m_character is Player player)
             {
                 int active = RestedBuffManager.GetActiveComfort(player);
@@ -40,12 +38,7 @@ namespace RestedRites.Patches
                 {
                     return active;
                 }
-                int c = SE_Rested.CalculateComfortLevel(player.InShelter(), player.transform.position);
-                if (c > 1)
-                {
-                    RestedComfortMap[rested] = c;
-                }
-                return c;
+                return 0;
             }
 
             if (Player.m_localPlayer != null)
@@ -55,7 +48,7 @@ namespace RestedRites.Patches
                 {
                     return active;
                 }
-                return SE_Rested.CalculateComfortLevel(Player.m_localPlayer.InShelter(), Player.m_localPlayer.transform.position);
+                return 0;
             }
 
             if (rested != null && RestedComfortMap.TryGetValue(rested, out int cached) && cached > 0)
@@ -63,10 +56,10 @@ namespace RestedRites.Patches
                 return cached;
             }
 
-            return 1;
+            return 0;
         }
 
-        public static float CalculateRestedDuration(int comfortLevel, bool hasAbomination = false)
+        public static float CalculateRestedDuration(int comfortLevel)
         {
             int c = Math.Max(1, comfortLevel);
             if (!ModConfig.EnableCustomDuration.Value)
@@ -75,7 +68,7 @@ namespace RestedRites.Patches
             }
 
             float baseSeconds = ModConfig.BaseDurationMinutes.Value * 60f;
-            float perComfort = hasAbomination ? ModConfig.Abomination_DurationPerComfortSeconds.Value : ModConfig.DurationPerComfortSeconds.Value;
+            float perComfort = ModConfig.DurationPerComfortSeconds.Value;
             return baseSeconds + (c - 1) * perComfort;
         }
 
@@ -103,9 +96,6 @@ namespace RestedRites.Patches
 
             RestedComfortMap[__instance] = activeComfort;
 
-            bool hasAbomination = HasAbominationRite(targetPlayer, activeComfort);
-            AbominationActiveMap[__instance] = hasAbomination;
-
             if (RestedBuffManager.TryGetTierData(targetPlayer, activeComfort, out var data) && data.OriginalDuration > 0f)
             {
                 __instance.m_ttl = data.OriginalDuration;
@@ -114,7 +104,7 @@ namespace RestedRites.Patches
             }
             else
             {
-                float newTtl = CalculateRestedDuration(activeComfort, hasAbomination);
+                float newTtl = CalculateRestedDuration(activeComfort);
                 __instance.m_ttl = newTtl;
                 StatusEffectTimeRef(__instance) = 0f;
             }
@@ -162,7 +152,10 @@ namespace RestedRites.Patches
             if (player != null)
             {
                 RestedBuffManager.Update(__instance, player, dt);
-                ApplyCustomModifiers(__instance, player);
+                if (RestedBuffManager.GetActiveComfort(player) > 0)
+                {
+                    ApplyCustomModifiers(__instance, player);
+                }
             }
         }
 
@@ -171,7 +164,6 @@ namespace RestedRites.Patches
             if (rested != null)
             {
                 RestedComfortMap.Remove(rested);
-                AbominationActiveMap.Remove(rested);
                 if (rested.m_character is Player player)
                 {
                     RestedBuffManager.Clear(player);
@@ -228,6 +220,11 @@ namespace RestedRites.Patches
             if (player == null) return;
 
             int playerComfort = GetComfortLevel(rested);
+            if (playerComfort <= 0)
+            {
+                rested.m_name = Localization.instance != null ? Localization.instance.Localize("$se_rested_name") : "Rested";
+                return;
+            }
             var activeEntries = AttunementManager.GetActiveEntries(player, playerComfort);
 
             // 2. Baseline Rested Buff Regeneration & Skill XP Isolation
@@ -261,26 +258,7 @@ namespace RestedRites.Patches
                 rested.m_raiseSkillModifier = 0.0f;
             }
 
-            // 3. Abomination: Rested duration scaling (1 min per comfort level instead of 20s)
-            bool hasAbom = HasAbominationRite(player, playerComfort);
-            if (!AbominationActiveMap.TryGetValue(rested, out bool wasAbomActive))
-            {
-                AbominationActiveMap[rested] = hasAbom;
-            }
-            else if (wasAbomActive != hasAbom)
-            {
-                float oldExpectedTtl = CalculateRestedDuration(playerComfort, wasAbomActive);
-                float newExpectedTtl = CalculateRestedDuration(playerComfort, hasAbom);
-                float ttlDiff = newExpectedTtl - oldExpectedTtl;
-                rested.m_ttl += ttlDiff;
-                if (StatusEffectTimeRef(rested) > rested.m_ttl)
-                {
-                    StatusEffectTimeRef(rested) = rested.m_ttl;
-                }
-                AbominationActiveMap[rested] = hasAbom;
-            }
-
-            // 4. Update HUD display name with ACTIVE rites only
+            // 3. Update HUD display name with ACTIVE rites only
             var names = new List<string>();
             foreach (var entry in activeEntries)
             {
@@ -343,6 +321,23 @@ namespace RestedRites.Patches
         }
     }
 
+    [HarmonyPatch(typeof(StatusEffect), nameof(StatusEffect.IsDone))]
+    public static class StatusEffectIsDonePatch
+    {
+        [HarmonyPostfix]
+        public static void Postfix(StatusEffect __instance, ref bool __result)
+        {
+            if (!__result && ModConfig.ModEnabled.Value && __instance is SE_Rested rested)
+            {
+                var player = rested.m_character as Player ?? Player.m_localPlayer;
+                if (player != null && RestedBuffManager.GetActiveComfort(player) <= 0)
+                {
+                    __result = true;
+                }
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(SE_Stats), nameof(SE_Stats.GetTooltipString))]
     public static class SEStatsTooltipPatch
     {
@@ -352,6 +347,13 @@ namespace RestedRites.Patches
             if (!ModConfig.ModEnabled.Value || __instance is not SE_Rested rested)
             {
                 return true;
+            }
+
+            var player = rested.m_character as Player ?? Player.m_localPlayer;
+            if (player != null && RestedBuffManager.GetActiveComfort(player) <= 0)
+            {
+                __result = "";
+                return false;
             }
 
             __result = SERestedPatch.FormatRestedTooltip(rested);
@@ -368,6 +370,13 @@ namespace RestedRites.Patches
             if (!ModConfig.ModEnabled.Value || __instance is not SE_Rested rested)
             {
                 return true;
+            }
+
+            var player = rested.m_character as Player ?? Player.m_localPlayer;
+            if (player != null && RestedBuffManager.GetActiveComfort(player) <= 0)
+            {
+                __result = "";
+                return false;
             }
 
             __result = SERestedPatch.FormatRestedTooltip(rested);

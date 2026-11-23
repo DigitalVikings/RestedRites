@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using RestedRites.Configuration;
 using RestedRites.Patches;
+using RestedRites.Rites;
 using UnityEngine;
 
 namespace RestedRites.Services
@@ -56,8 +57,7 @@ namespace RestedRites.Services
             if (player == null || comfortLevel <= 0) return;
 
             var tiers = GetTiers(player);
-            bool hasAbom = SERestedPatch.HasAbominationRite(player, comfortLevel);
-            float duration = SERestedPatch.CalculateRestedDuration(comfortLevel, hasAbom);
+            float duration = SERestedPatch.CalculateRestedDuration(comfortLevel);
             double now = GetNow();
             double newExpiresAt = now + duration;
 
@@ -78,26 +78,43 @@ namespace RestedRites.Services
                 };
             }
 
+            PruneDominatedTiers(tiers, now);
             SaveToCustomData(player, tiers);
+        }
+
+        private static void PruneDominatedTiers(Dictionary<int, ComfortTierData> tiers, double now)
+        {
+            if (tiers.Count == 0) return;
+
+            var toRemove = new List<int>();
+            foreach (var kvp in tiers)
+            {
+                if (kvp.Value.ExpiresAt <= now)
+                {
+                    toRemove.Add(kvp.Key);
+                    continue;
+                }
+
+                foreach (var other in tiers)
+                {
+                    if (other.Key > kvp.Key && other.Value.ExpiresAt >= kvp.Value.ExpiresAt && other.Value.ExpiresAt > now)
+                    {
+                        toRemove.Add(kvp.Key);
+                        break;
+                    }
+                }
+            }
+
+            for (int i = 0; i < toRemove.Count; i++)
+            {
+                tiers.Remove(toRemove[i]);
+            }
         }
 
         public static int GetHighestActiveComfort(Player player, double now, out float remainingSeconds)
         {
             var tiers = GetTiers(player);
-
-            // Purge expired tiers
-            var expired = new List<int>();
-            foreach (var kvp in tiers)
-            {
-                if (kvp.Value.ExpiresAt <= now)
-                {
-                    expired.Add(kvp.Key);
-                }
-            }
-            for (int i = 0; i < expired.Count; i++)
-            {
-                tiers.Remove(expired[i]);
-            }
+            PruneDominatedTiers(tiers, now);
 
             int highestComfort = 0;
             double highestExpiresAt = 0;
@@ -120,23 +137,88 @@ namespace RestedRites.Services
             return 0;
         }
 
+        public static float GetAbominationDecayMultiplier(Player? player, int comfortLevel)
+        {
+            if (player == null || comfortLevel <= 0 || !ModConfig.ModEnabled.Value)
+            {
+                return 1f;
+            }
+
+            var activeEntries = AttunementManager.GetActiveEntries(player, comfortLevel);
+            for (int i = 0; i < activeEntries.Count; i++)
+            {
+                if (RiteDatabase.TryGetRite(activeEntries[i].PrefabName, out var rite) && rite.Id == TrophyId.Abomination)
+                {
+                    float bonusPercent = PowerCalculator.CalculatePower(rite.BaseMagnitude, comfortLevel, i);
+                    float bonusFraction = Math.Max(0f, bonusPercent * 0.01f);
+                    return 1f / (1f + bonusFraction);
+                }
+            }
+
+            return 1f;
+        }
+
         public static void Update(SE_Rested rested, Player player, float dt)
         {
             if (rested == null || player == null || !ModConfig.ModEnabled.Value) return;
 
             double now = GetNow();
+            var tiers = GetTiers(player);
+            if (dt > 0f && tiers.Count > 0)
+            {
+                int comfortForDecay = s_playerActiveComfort.TryGetValue(player, out int cachedComfort) && cachedComfort > 0
+                    ? cachedComfort
+                    : 0;
+                if (comfortForDecay <= 0)
+                {
+                    foreach (var kvp in tiers)
+                    {
+                        if (kvp.Key > comfortForDecay && kvp.Value.ExpiresAt > now - dt)
+                        {
+                            comfortForDecay = kvp.Key;
+                        }
+                    }
+                }
+
+                float decayMultiplier = GetAbominationDecayMultiplier(player, comfortForDecay);
+                if (decayMultiplier < 1f)
+                {
+                    double savedTime = dt * (1.0 - decayMultiplier);
+                    if (savedTime > 0.0)
+                    {
+                        var keys = new List<int>(tiers.Keys);
+                        for (int i = 0; i < keys.Count; i++)
+                        {
+                            int k = keys[i];
+                            var td = tiers[k];
+                            if (td.ExpiresAt > now - dt)
+                            {
+                                td.ExpiresAt = Math.Min(td.ExpiresAt + savedTime, now + td.OriginalDuration);
+                                tiers[k] = td;
+                            }
+                        }
+                    }
+                }
+            }
+
             int activeComfort = GetHighestActiveComfort(player, now, out float remainingSeconds);
 
             if (activeComfort <= 0)
             {
                 // All comfort tiers naturally expired
                 s_playerActiveComfort.Remove(player);
-                var tiers = GetTiers(player);
                 tiers.Clear();
                 SaveToCustomData(player, tiers);
 
-                rested.m_ttl = 0f;
-                StatusEffectTimeRef(rested) = 1f; // Triggers status effect expiry in SEMan
+                // Set TTL and time so native StatusEffect.IsDone() returns true
+                rested.m_ttl = 0.001f;
+                StatusEffectTimeRef(rested) = 1f;
+
+                var seMan = player.GetSEMan();
+                if (seMan != null)
+                {
+                    seMan.RemoveStatusEffect(rested);
+                }
                 return;
             }
 
@@ -220,6 +302,20 @@ namespace RestedRites.Services
                     }
                 }
             }
+            else
+            {
+                // No active tiers: ensure no lingering Rested status effect remains
+                var seMan = player.GetSEMan();
+                if (seMan != null)
+                {
+                    int restedHash = StringExtensionMethods.GetStableHashCode("Rested");
+                    if (seMan.HaveStatusEffect(restedHash))
+                    {
+                        seMan.RemoveStatusEffect(restedHash);
+                    }
+                }
+                Clear(player);
+            }
         }
 
         public static void Clear(Player player)
@@ -290,7 +386,7 @@ namespace RestedRites.Services
                         }
                         else
                         {
-                            orig = Math.Max(orig, SERestedPatch.CalculateRestedDuration(comfort, false));
+                            orig = Math.Max(orig, SERestedPatch.CalculateRestedDuration(comfort));
                         }
 
                         tiers[comfort] = new ComfortTierData
@@ -301,6 +397,8 @@ namespace RestedRites.Services
                     }
                 }
             }
+
+            PruneDominatedTiers(tiers, now);
         }
     }
 }

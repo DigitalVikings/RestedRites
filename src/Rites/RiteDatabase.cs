@@ -60,8 +60,8 @@ namespace RestedRites.Rites
 
             // Swamp
             Register(new TrophyRite(TrophyId.Abomination, "TrophyAbomination", "Ancient Slumber", "Abomination", "Swamp",
-                () => ModConfig.Abomination_DurationPerComfortSeconds.Value / 60f, "m", "+{0}{1} Rested Duration per Comfort Level",
-                null)); // Handled dynamically in SERestedPatch duration
+                () => ModConfig.Abomination_DurationBonusPercent.Value, "%", "+{0}{1} Rested Duration",
+                null)); // Handled dynamically via RestedBuffManager decay rate
             Register(new TrophyRite(TrophyId.Blob, "TrophyBlob", "Gelatinous", "Blob", "Swamp",
                 () => ModConfig.Blob_MaxHealth.Value, "HP", "+{0} Max Health",
                 Flat(CharacterStats.MaxHealth, "Gelatinous")));

@@ -163,11 +163,7 @@ namespace RestedRites.Rites
                 SetId.TheDraugrRevenants,
                 "The Draugr Revenants",
                 new[] { TrophyId.Draugr, TrophyId.DraugrElite, TrophyId.Vile },
-                twoPieceBonusGetter: () => $"+{ModConfig.Set_DraugrRevenants_2pc_SneakStagger.Value:0}% Stagger buildup on sneak attacks",
-                twoPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.StaggerDamage, ModConfig.Set_DraugrRevenants_2pc_SneakStagger.Value * 0.01f, "The Draugr Revenants (2pc)",
-                        c => c is Player pl && pl.IsCrouching(), owner)
-                },
+                twoPieceBonusGetter: () => $"Landing a sneak attack grants +{ModConfig.Set_DraugrRevenants_2pc_AttackSpeed.Value:0}% Attack Speed and -{ModConfig.Set_DraugrRevenants_2pc_PhysicalReduction.Value:0}% Physical damage taken for {ModConfig.Set_DraugrRevenants_2pc_Duration.Value:0}s",
                 threePieceBonusGetter: () => $"{Math.Max(0f, (1f - ModConfig.Set_DraugrRevenants_3pc_LastStandCooldownSeconds.Value / (ModConfig.Vile_CooldownSeconds.Value > 0.01f ? ModConfig.Vile_CooldownSeconds.Value : 600f)) * 100f):0}% Cooldown reduction on Last Stand (down to {(ModConfig.Set_DraugrRevenants_3pc_LastStandCooldownSeconds.Value / 60f):0.#}m) & restores full stamina"
                 // Handled via RestedRitesStatAdapter pipeline hooks
             ));

@@ -101,7 +101,6 @@ namespace RestedRites.Configuration
         public static ConfigEntry<bool> EnableCustomDuration { get; private set; } = null!;
         public static ConfigEntry<float> BaseDurationMinutes { get; private set; } = null!;
         public static ConfigEntry<float> DurationPerComfortSeconds { get; private set; } = null!;
-        public static ConfigEntry<float> Abomination_DurationPerComfortSeconds { get; private set; } = null!;
 
         // Section 3 - Power & Progression
         public static ConfigEntry<ProgressionModel> ProgressionType { get; private set; } = null!;
@@ -137,6 +136,7 @@ namespace RestedRites.Configuration
         public static ConfigEntry<float> Ghost_PhysicalResistance { get; private set; } = null!;
 
         // Section 7 - Trophy Rites (Swamp)
+        public static ConfigEntry<float> Abomination_DurationBonusPercent { get; private set; } = null!;
         public static ConfigEntry<float> Blob_MaxHealth { get; private set; } = null!;
         public static ConfigEntry<float> Draugr_SneakDamage { get; private set; } = null!;
         public static ConfigEntry<float> DraugrElite_SlashingDamage { get; private set; } = null!;
@@ -150,6 +150,7 @@ namespace RestedRites.Configuration
         public static ConfigEntry<float> Cultist_EitrRegen { get; private set; } = null!;
         public static ConfigEntry<float> Drake_FrostResistance { get; private set; } = null!;
         public static ConfigEntry<float> Fenring_MoveSpeed { get; private set; } = null!;
+        public static ConfigEntry<float> Fenring_Duration { get; private set; } = null!;
         public static ConfigEntry<float> StoneGolem_PickaxeDamage { get; private set; } = null!;
         public static ConfigEntry<float> Ulv_AttackSpeed { get; private set; } = null!;
         public static ConfigEntry<float> Wolf_MoveSpeed { get; private set; } = null!;
@@ -245,7 +246,9 @@ namespace RestedRites.Configuration
         public static ConfigEntry<float> Set_ChildrenOfForest_3pc_HealthRegen { get; private set; } = null!;
         public static ConfigEntry<float> Set_ChildrenOfForest_3pc_TreeRadius { get; private set; } = null!;
 
-        public static ConfigEntry<float> Set_DraugrRevenants_2pc_SneakStagger { get; private set; } = null!;
+        public static ConfigEntry<float> Set_DraugrRevenants_2pc_AttackSpeed { get; private set; } = null!;
+        public static ConfigEntry<float> Set_DraugrRevenants_2pc_PhysicalReduction { get; private set; } = null!;
+        public static ConfigEntry<float> Set_DraugrRevenants_2pc_Duration { get; private set; } = null!;
         public static ConfigEntry<float> Set_DraugrRevenants_3pc_LastStandCooldownSeconds { get; private set; } = null!;
 
         public static ConfigEntry<float> Set_GelatinousHorde_2pc_JumpHeight { get; private set; } = null!;
@@ -323,7 +326,7 @@ namespace RestedRites.Configuration
                 "2 - Rested Duration",
                 "EnableCustomDuration",
                 true,
-                "Master toggle ('vanilla killswitch') for custom Rested duration. When disabled (false), duration reverts to vanilla formula (8 min base + 1 min per comfort level above 1). If Abomination is active, it extends upon vanilla duration.",
+                "Master toggle ('vanilla killswitch') for custom Rested duration. When disabled (false), duration reverts to vanilla formula (8 min base + 1 min per comfort level above 1).",
                 order: 100,
                 isAdminOnly: true
             );
@@ -345,16 +348,6 @@ namespace RestedRites.Configuration
                 20.0f,
                 "Extra Rested duration added per comfort level above Comfort 1 (default: 20.0 seconds).",
                 order: 80,
-                isAdminOnly: true
-            );
-
-            Abomination_DurationPerComfortSeconds = Bind(
-                config,
-                "2 - Rested Duration",
-                "AbominationDurationPerComfortSeconds",
-                60.0f,
-                "Rested duration in seconds per comfort level when Abomination rite (Ancient Slumber) is active (default: 60.0s = 1 min/level).",
-                order: 70,
                 isAdminOnly: true
             );
 
@@ -597,6 +590,16 @@ namespace RestedRites.Configuration
             );
 
             // Section 7 - Trophy Rites (Swamp)
+            Abomination_DurationBonusPercent = Bind(
+                config,
+                "7 - Trophy Rites (Swamp)",
+                "Abomination_DurationBonusPercent",
+                100.0f,
+                "Ancient Slumber (Abomination): Rested duration bonus percentage at 100% power by slowing Rested decay (default: +100% = 2.0x duration / 0.5x decay rate).",
+                order: 70,
+                isAdminOnly: true
+            );
+
             Blob_MaxHealth = Bind(
                 config,
                 "7 - Trophy Rites (Swamp)",
@@ -705,6 +708,16 @@ namespace RestedRites.Configuration
                 35.0f,
                 "Predator's Rush (Fenring): Movement speed increase percentage on hit for 4s at 100% power (default: +35%).",
                 order: 40,
+                isAdminOnly: true
+            );
+
+            Fenring_Duration = Bind(
+                config,
+                "8 - Trophy Rites (Mountains)",
+                "Fenring_Duration",
+                4.0f,
+                "Predator's Rush (Fenring): Duration in seconds of movement speed boost on hit (default: 4.0s).",
+                order: 35,
                 isAdminOnly: true
             );
 
@@ -1446,13 +1459,33 @@ namespace RestedRites.Configuration
                 isAdminOnly: true
             );
 
-            Set_DraugrRevenants_2pc_SneakStagger = Bind(
+            Set_DraugrRevenants_2pc_AttackSpeed = Bind(
                 config,
                 "16 - Set Bonuses (3-Piece)",
-                "DraugrRevenants_2pc_SneakStagger",
-                40.0f,
-                "The Draugr Revenants (2pc): Stagger buildup force on sneak attacks increase percentage (default: +40%).",
+                "DraugrRevenants_2pc_AttackSpeed",
+                20.0f,
+                "The Draugr Revenants (2pc): Attack speed increase percentage granted upon landing a sneak attack (default: +20%).",
+                order: 195,
+                isAdminOnly: true
+            );
+
+            Set_DraugrRevenants_2pc_PhysicalReduction = Bind(
+                config,
+                "16 - Set Bonuses (3-Piece)",
+                "DraugrRevenants_2pc_PhysicalReduction",
+                30.0f,
+                "The Draugr Revenants (2pc): Physical damage taken reduction percentage granted upon landing a sneak attack (default: -30%).",
                 order: 190,
+                isAdminOnly: true
+            );
+
+            Set_DraugrRevenants_2pc_Duration = Bind(
+                config,
+                "16 - Set Bonuses (3-Piece)",
+                "DraugrRevenants_2pc_Duration",
+                10.0f,
+                "The Draugr Revenants (2pc): Duration in seconds of the Revenant's Fury buff granted upon landing a sneak attack (default: 10.0s).",
+                order: 185,
                 isAdminOnly: true
             );
 

@@ -234,6 +234,22 @@ namespace RestedRites.Services
             return true;
         }
 
+        public static bool SwapSlots(Player? player, int indexA, int indexB)
+        {
+            if (player == null || indexA == indexB) return false;
+
+            var entries = GetAttunedEntries(player);
+            if (indexA < 0 || indexA >= entries.Count || indexB < 0 || indexB >= entries.Count)
+            {
+                return false;
+            }
+
+            (entries[indexA], entries[indexB]) = (entries[indexB], entries[indexA]);
+            SetAttunedEntries(player, entries);
+            SERestedPatch.ReapplyCustomModifiers(player);
+            return true;
+        }
+
         public static string FormatTooltip(Player player, int playerComfort)
         {
             var entries = GetAttunedEntries(player);

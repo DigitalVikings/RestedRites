@@ -27,10 +27,17 @@ namespace RestedRites.Patches
 
             for (int i = 0; i < statusEffects.Count; i++)
             {
-                if (statusEffects[i] is SE_Rested rested && i < ___m_statusEffects.Count)
+                if (i >= ___m_statusEffects.Count) break;
+
+                RectTransform element = ___m_statusEffects[i];
+                if (element == null) continue;
+
+                if (statusEffects[i] is SE_Rested rested)
                 {
-                    RectTransform element = ___m_statusEffects[i];
-                    if (element == null) continue;
+                    if (RestedBuffManager.GetActiveComfort(player) <= 0)
+                    {
+                        continue;
+                    }
 
                     // Ensure modifiers and m_name are applied
                     SERestedPatch.ApplyCustomModifiers(rested, player);
@@ -56,11 +63,25 @@ namespace RestedRites.Patches
                         tooltip = element.gameObject.AddComponent<UITooltip>();
                     }
 
-                    int comfort = SERestedPatch.GetComfortLevel(rested);
                     tooltip.m_topic = Localization.instance != null ? Localization.instance.Localize(rested.m_name) : rested.m_name;
                     tooltip.m_text = SERestedPatch.FormatRestedTooltip(rested);
+                }
+                else if (statusEffects[i] is VikingLib.StatusEffects.VikingStatusEffect vse)
+                {
+                    var iconImage = element.Find("Icon")?.GetComponent<Image>();
+                    if (iconImage != null)
+                    {
+                        iconImage.raycastTarget = true;
+                    }
 
-                    break;
+                    var tooltip = element.GetComponent<UITooltip>();
+                    if (tooltip == null)
+                    {
+                        tooltip = element.gameObject.AddComponent<UITooltip>();
+                    }
+
+                    tooltip.m_topic = Localization.instance != null ? Localization.instance.Localize(vse.m_name) : vse.m_name;
+                    tooltip.m_text = vse.GetTooltipString();
                 }
             }
         }
