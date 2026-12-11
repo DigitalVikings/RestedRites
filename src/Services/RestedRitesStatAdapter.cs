@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
 using VikingLib.Combat;
 using VikingLib.Stats;
@@ -79,8 +78,6 @@ namespace RestedRites.Services
                 .WithDuration(fenringDuration)
                 .WithMaxStacks(1, StackPolicy.RefreshDurationOnly)
                 .WithIncreasedModifier(CharacterStats.JogSpeed, fenringSpeedFrac, "Predator's Rush")
-                .WithIncreasedModifier(CharacterStats.RunSpeed, fenringSpeedFrac, "Predator's Rush")
-                .WithIncreasedModifier(CharacterStats.WalkSpeed, fenringSpeedFrac, "Predator's Rush")
                 .BuildAndRegister();
         }
 
@@ -113,26 +110,10 @@ namespace RestedRites.Services
             if (s_revenantFrenzyIcon != null) return s_revenantFrenzyIcon;
 
             // 1. Load from embedded assembly resource
-            try
-            {
-                var asm = Assembly.GetExecutingAssembly();
-                using var stream = asm.GetManifestResourceStream("RestedRites.assets.icons.se_revenant_frenzy.png");
-                if (stream != null)
-                {
-                    byte[] buffer = new byte[stream.Length];
-                    stream.Read(buffer, 0, buffer.Length);
-
-                    var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                    if (ImageConversion.LoadImage(tex, buffer))
-                    {
-                        tex.filterMode = FilterMode.Bilinear;
-                        tex.wrapMode = TextureWrapMode.Clamp;
-                        s_revenantFrenzyIcon = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
-                        if (s_revenantFrenzyIcon != null) return s_revenantFrenzyIcon;
-                    }
-                }
-            }
-            catch { }
+            s_revenantFrenzyIcon = AssetLoader.LoadEmbeddedSprite(
+                typeof(RestedRitesStatAdapter).Assembly,
+                "RestedRites.assets.icons.se_revenant_frenzy.png");
+            if (s_revenantFrenzyIcon != null) return s_revenantFrenzyIcon;
 
             // 2. Fallback to procedural icon
             return StatusEffectIconFactory.GetBerserkIcon();
@@ -390,8 +371,6 @@ namespace RestedRites.Services
                     }
                     def.Modifiers.Clear();
                     def.Modifiers.Add(new StatModifierBlueprint(CharacterStats.JogSpeed.Type, ModifierTier.IncreasedPercent, speedFrac, "Predator's Rush"));
-                    def.Modifiers.Add(new StatModifierBlueprint(CharacterStats.RunSpeed.Type, ModifierTier.IncreasedPercent, speedFrac, "Predator's Rush"));
-                    def.Modifiers.Add(new StatModifierBlueprint(CharacterStats.WalkSpeed.Type, ModifierTier.IncreasedPercent, speedFrac, "Predator's Rush"));
                 }
 
                 int rushHash = PredatorsRushId.GetStableHashCode();

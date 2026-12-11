@@ -106,8 +106,7 @@ namespace RestedRites.Rites
             Register(new TrophyRite(TrophyId.Wolf, "TrophyWolf", "Pack Pace", "Wolf", "Mountains",
                 () => ModConfig.Wolf_MoveSpeed.Value, "%", "+{0}{1} Movement Speed",
                 (p, val, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.JogSpeed, val * 0.01f, "Pack Pace", null, owner),
-                    StatModifier.Increased(CharacterStats.RunSpeed, val * 0.01f, "Pack Pace", null, owner)
+                    StatModifier.Increased(CharacterStats.JogSpeed, val * 0.01f, "Pack Pace", null, owner)
                 }));
 
             // Plains

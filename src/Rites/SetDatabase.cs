@@ -43,8 +43,7 @@ namespace RestedRites.Rites
                 },
                 fourPieceBonusGetter: () => $"+{ModConfig.Set_Pioneers_4pc_MoveSpeed.Value:0}% Movement Speed",
                 fourPieceModifiers: (p, owner) => new[] {
-                    StatModifier.Increased(CharacterStats.JogSpeed, ModConfig.Set_Pioneers_4pc_MoveSpeed.Value * 0.01f, "Pioneers of the Wilds (4pc)", null, owner),
-                    StatModifier.Increased(CharacterStats.RunSpeed, ModConfig.Set_Pioneers_4pc_MoveSpeed.Value * 0.01f, "Pioneers of the Wilds (4pc)", null, owner)
+                    StatModifier.Increased(CharacterStats.JogSpeed, ModConfig.Set_Pioneers_4pc_MoveSpeed.Value * 0.01f, "Pioneers of the Wilds (4pc)", null, owner)
                 }
             ));
 

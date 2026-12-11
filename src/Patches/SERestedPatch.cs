@@ -5,6 +5,7 @@ using RestedRites.Configuration;
 using RestedRites.Rites;
 using RestedRites.Services;
 using UnityEngine;
+using VikingLib.Stats;
 
 namespace RestedRites.Patches
 {
@@ -88,7 +89,8 @@ namespace RestedRites.Patches
             if (liveComfort < 1) liveComfort = 1;
 
             // Record this comfort tier in the multi-tier step-down manager
-            RestedBuffManager.RecordComfortRest(targetPlayer, liveComfort);
+            ComfortBreakdownSnapshot snapshot = ComfortBreakdownRegistry.Evaluate(targetPlayer);
+            RestedBuffManager.RecordComfortRest(targetPlayer, liveComfort, snapshot);
 
             // Active tier is the highest unexpired tier
             int activeComfort = RestedBuffManager.GetHighestActiveComfort(targetPlayer, RestedBuffManager.GetNow(), out float remainingSeconds);

@@ -2,6 +2,13 @@
 
 All notable changes to **RestedRites** will be documented in this file.
 
+## [0.4.1] - 2026-12-11
+
+### Changed
+- **Shared Core Alignment**: Updated integration for VikingLib v0.5.0 with standardized Jotunn dependency handling and shared UI icon loading in the VikingHub Rites tab.
+- **Lossless Configuration Layout**: Migrated configuration sections to two-digit numbered headers (`00 - ...`, `01 - ...`) while automatically preserving existing player and server settings.
+- **Improved Rested Buff & Comfort Integration**: Refined rested buff synchronization and comfort breakdown reporting for cleaner in-game status visibility.
+
 ## [0.4.0] - 2026-11-23
 
 ### Added

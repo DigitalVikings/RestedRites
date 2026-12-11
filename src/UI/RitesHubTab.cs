@@ -5,6 +5,7 @@ using RestedRites.Patches;
 using RestedRites.Rites;
 using RestedRites.Services;
 using UnityEngine;
+using VikingLib.Stats;
 using VikingLib.UI.Hub;
 using VikingLib.UI.Hub.Core;
 using VikingLib.UI.Hub.Rendering;
@@ -103,7 +104,7 @@ namespace RestedRites.UI
             var bento = new BentoGridNode { Id = "RitesBento", Columns = 2 };
 
             // Column 0: Comfort Reservoir + Active Bonuses & Set Synergies
-            CardNode reservoirCard = BuildComfortReservoirCard(player, rested, comfort);
+            CardNode reservoirCard = BuildComfortReservoirCard(player, rested, comfort, ctx);
             reservoirCard.PreferredColumn = 0;
             bento.Items.Add(reservoirCard);
 
@@ -129,12 +130,36 @@ namespace RestedRites.UI
         public void OnRefresh() { }
         public bool HandleBack() => false;
 
-        private static CardNode BuildComfortReservoirCard(Player player, SE_Rested? rested, int comfort)
+        private static CardNode BuildComfortReservoirCard(Player player, SE_Rested? rested, int comfort, HubViewContext ctx)
         {
             double now = RestedBuffManager.GetNow();
             int highestComfort = RestedBuffManager.GetHighestActiveComfort(player, now, out float remainingSeconds);
             int displayComfort = rested != null ? comfort : highestComfort;
             int unlockedSlots = rested != null ? AttunementManager.GetMaxSlots(comfort) : 0;
+
+            ComfortBreakdownSnapshot liveSnapshot = ComfortBreakdownRegistry.Evaluate(player);
+
+            StatBreakdown currentBreakdown;
+            if (rested != null)
+            {
+                if (RestedBuffManager.TryGetTierBreakdown(player, displayComfort, out var activeSnapshot))
+                {
+                    currentBreakdown = BuildComfortStatBreakdown(activeSnapshot);
+                }
+                else if (liveSnapshot.TotalComfort == displayComfort)
+                {
+                    currentBreakdown = BuildComfortStatBreakdown(liveSnapshot);
+                }
+                else
+                {
+                    currentBreakdown = new StatBreakdown();
+                    currentBreakdown.Entries.Add(new StatBreakdownEntry("Rest at a shelter to capture breakdown", "—", "muted"));
+                }
+            }
+            else
+            {
+                currentBreakdown = BuildComfortStatBreakdown(liveSnapshot);
+            }
 
             var card = new CardNode
             {
@@ -149,8 +174,23 @@ namespace RestedRites.UI
                 Id = "ReservoirComfort",
                 Label = "Current Comfort",
                 Value = rested != null ? $"Comfort {displayComfort}" : $"Live {comfort} (Inactive)",
-                ToneKey = rested != null ? "positive" : "muted"
+                ToneKey = rested != null ? "positive" : "muted",
+                Breakdown = currentBreakdown,
+                IsExpanded = ctx.IsExpanded("ReservoirComfort")
             });
+
+            if (rested != null && liveSnapshot.InShelter && liveSnapshot.TotalComfort != displayComfort)
+            {
+                card.Children.Add(new StatRowNode
+                {
+                    Id = "ReservoirLiveComfort",
+                    Label = "Nearby Comfort",
+                    Value = $"Live {liveSnapshot.TotalComfort}",
+                    ToneKey = liveSnapshot.TotalComfort > displayComfort ? "positive" : "muted",
+                    Breakdown = BuildComfortStatBreakdown(liveSnapshot),
+                    IsExpanded = ctx.IsExpanded("ReservoirLiveComfort")
+                });
+            }
 
             card.Children.Add(new StatRowNode
             {
@@ -187,13 +227,19 @@ namespace RestedRites.UI
                     float tierRem = (float)Math.Max(0.0, activeTiers[i].Value.ExpiresAt - now);
                     bool isTop = tierComfort == highestComfort;
 
+                    StatBreakdown? tierBreakdown = RestedBuffManager.TryGetTierBreakdown(player, tierComfort, out var tierSnapshot)
+                        ? BuildComfortStatBreakdown(tierSnapshot)
+                        : null;
+
                     card.Children.Add(new StatRowNode
                     {
                         Id = $"ReservoirTier_{tierComfort}",
                         Label = $"Stacked Comfort {tierComfort}",
                         SingleSource = isTop ? "Active Tier" : "Queued Step-Down",
                         Value = FormatDuration(tierRem),
-                        ToneKey = isTop ? "positive" : null
+                        ToneKey = isTop ? "positive" : null,
+                        Breakdown = tierBreakdown,
+                        IsExpanded = tierBreakdown != null && ctx.IsExpanded($"ReservoirTier_{tierComfort}")
                     });
                 }
             }
@@ -499,6 +545,44 @@ namespace RestedRites.UI
 
             HubSpriteAtlas.RegisterExternalSprite(key, icon);
             return key;
+        }
+
+        private static StatBreakdown BuildComfortStatBreakdown(ComfortBreakdownSnapshot snapshot)
+        {
+            var bd = new StatBreakdown();
+            bd.Entries.Add(new StatBreakdownEntry("Scope", snapshot.SourceLabel, "muted"));
+            bd.Entries.Add(new StatBreakdownEntry("Base Comfort", "+1", "flat"));
+
+            if (snapshot.InShelter)
+            {
+                bd.Entries.Add(new StatBreakdownEntry("Shelter", "+1", "positive"));
+            }
+
+            for (int i = 0; i < snapshot.Pieces.Count; i++)
+            {
+                ComfortSourceEntry piece = snapshot.Pieces[i];
+                string label = !string.IsNullOrEmpty(piece.Group) &&
+                               !string.Equals(piece.Group, "None", StringComparison.OrdinalIgnoreCase)
+                    ? $"{piece.Name} ({piece.Group})"
+                    : piece.Name;
+
+                bd.Entries.Add(new StatBreakdownEntry(label, $"+{piece.Comfort}", "positive"));
+            }
+
+            if (snapshot.Pieces.Count == 0)
+            {
+                bd.Entries.Add(new StatBreakdownEntry("No comfort pieces contributing", "+0", "muted"));
+            }
+
+            if (snapshot.RedundantPieceCount > 0)
+            {
+                bd.Entries.Add(new StatBreakdownEntry(
+                    "Redundant pieces (same group/type)",
+                    $"{snapshot.RedundantPieceCount} omitted",
+                    "muted"));
+            }
+
+            return bd;
         }
 
         private static string FormatDuration(float seconds)

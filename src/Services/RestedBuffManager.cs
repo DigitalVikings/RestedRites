@@ -5,6 +5,7 @@ using RestedRites.Configuration;
 using RestedRites.Patches;
 using RestedRites.Rites;
 using UnityEngine;
+using VikingLib.Stats;
 
 namespace RestedRites.Services
 {
@@ -20,9 +21,12 @@ namespace RestedRites.Services
             AccessTools.FieldRefAccess<StatusEffect, float>("m_time");
 
         private const string CustomDataKey = "RestedRites_ComfortTiers";
+        private const string BreakdownCustomDataKey = "RestedRites_ComfortBreakdown";
 
         private static readonly Dictionary<Player, Dictionary<int, ComfortTierData>> s_playerComfortTiers = new();
+        private static readonly Dictionary<Player, Dictionary<int, ComfortBreakdownSnapshot>> s_playerTierBreakdowns = new();
         private static readonly Dictionary<Player, int> s_playerActiveComfort = new();
+        private static readonly Dictionary<Player, double> s_lastUpdateNow = new();
 
         public static double GetNow()
         {
@@ -41,6 +45,15 @@ namespace RestedRites.Services
             return tiers.TryGetValue(comfort, out data);
         }
 
+        public static bool TryGetTierBreakdown(Player player, int comfortLevel, out ComfortBreakdownSnapshot snapshot)
+        {
+            snapshot = null!;
+            if (player == null) return false;
+            GetTiers(player);
+            return s_playerTierBreakdowns.TryGetValue(player, out var dict) &&
+                   dict.TryGetValue(comfortLevel, out snapshot);
+        }
+
         public static Dictionary<int, ComfortTierData> GetTiers(Player player)
         {
             if (!s_playerComfortTiers.TryGetValue(player, out var dict))
@@ -52,7 +65,7 @@ namespace RestedRites.Services
             return dict;
         }
 
-        public static void RecordComfortRest(Player player, int comfortLevel)
+        public static void RecordComfortRest(Player player, int comfortLevel, ComfortBreakdownSnapshot? breakdown = null)
         {
             if (player == null || comfortLevel <= 0) return;
 
@@ -78,11 +91,27 @@ namespace RestedRites.Services
                 };
             }
 
-            PruneDominatedTiers(tiers, now);
+            if (breakdown != null)
+            {
+                var breakdowns = GetBreakdowns(player);
+                breakdowns[comfortLevel] = breakdown;
+            }
+
+            PruneDominatedTiers(tiers, now, player);
             SaveToCustomData(player, tiers);
         }
 
-        private static void PruneDominatedTiers(Dictionary<int, ComfortTierData> tiers, double now)
+        private static Dictionary<int, ComfortBreakdownSnapshot> GetBreakdowns(Player player)
+        {
+            if (!s_playerTierBreakdowns.TryGetValue(player, out var dict))
+            {
+                dict = new Dictionary<int, ComfortBreakdownSnapshot>();
+                s_playerTierBreakdowns[player] = dict;
+            }
+            return dict;
+        }
+
+        private static void PruneDominatedTiers(Dictionary<int, ComfortTierData> tiers, double now, Player? player = null)
         {
             if (tiers.Count == 0) return;
 
@@ -105,16 +134,24 @@ namespace RestedRites.Services
                 }
             }
 
+            Dictionary<int, ComfortBreakdownSnapshot>? breakdowns = null;
+            if (player != null)
+            {
+                s_playerTierBreakdowns.TryGetValue(player, out breakdowns);
+            }
+
             for (int i = 0; i < toRemove.Count; i++)
             {
-                tiers.Remove(toRemove[i]);
+                int key = toRemove[i];
+                tiers.Remove(key);
+                breakdowns?.Remove(key);
             }
         }
 
         public static int GetHighestActiveComfort(Player player, double now, out float remainingSeconds)
         {
             var tiers = GetTiers(player);
-            PruneDominatedTiers(tiers, now);
+            PruneDominatedTiers(tiers, now, player);
 
             int highestComfort = 0;
             double highestExpiresAt = 0;
@@ -163,6 +200,27 @@ namespace RestedRites.Services
             if (rested == null || player == null || !ModConfig.ModEnabled.Value) return;
 
             double now = GetNow();
+            if (s_lastUpdateNow.TryGetValue(player, out double prevNow))
+            {
+                double jumped = now - prevNow - dt;
+                if (jumped > 2.0 && !player.InBed())
+                {
+                    var tiersJump = GetTiers(player);
+                    var jumpKeys = new List<int>(tiersJump.Keys);
+                    for (int i = 0; i < jumpKeys.Count; i++)
+                    {
+                        int k = jumpKeys[i];
+                        var td = tiersJump[k];
+                        if (td.ExpiresAt > prevNow)
+                        {
+                            td.ExpiresAt += jumped;
+                            tiersJump[k] = td;
+                        }
+                    }
+                }
+            }
+            s_lastUpdateNow[player] = now;
+
             var tiers = GetTiers(player);
             if (dt > 0f && tiers.Count > 0)
             {
@@ -322,10 +380,12 @@ namespace RestedRites.Services
         {
             if (player == null) return;
             s_playerComfortTiers.Remove(player);
+            s_playerTierBreakdowns.Remove(player);
             s_playerActiveComfort.Remove(player);
             if (player.m_customData != null)
             {
                 player.m_customData[CustomDataKey] = "";
+                player.m_customData[BreakdownCustomDataKey] = "";
             }
         }
 
@@ -358,6 +418,83 @@ namespace RestedRites.Services
             else
             {
                 player.m_customData[CustomDataKey] = "";
+            }
+
+            SaveBreakdownsToCustomData(player);
+        }
+
+        private static string SanitizeField(string? raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return string.Empty;
+            return raw!.Replace("|", "/").Replace("^", "").Replace("~", "").Replace("\n", " ").Replace("\r", "");
+        }
+
+        private static void SaveBreakdownsToCustomData(Player player)
+        {
+            if (player.m_customData == null) return;
+            if (!s_playerTierBreakdowns.TryGetValue(player, out var breakdowns) || breakdowns.Count == 0)
+            {
+                player.m_customData[BreakdownCustomDataKey] = "";
+                return;
+            }
+
+            var lines = new List<string>(breakdowns.Count);
+            foreach (var kvp in breakdowns)
+            {
+                var snap = kvp.Value;
+                var pieceParts = new List<string>(snap.Pieces.Count);
+                for (int i = 0; i < snap.Pieces.Count; i++)
+                {
+                    var p = snap.Pieces[i];
+                    pieceParts.Add($"{SanitizeField(p.Name)}^{p.Comfort}^{SanitizeField(p.Group)}");
+                }
+
+                string piecesStr = string.Join("~", pieceParts);
+                lines.Add($"{kvp.Key}|{(snap.InShelter ? 1 : 0)}|{snap.RedundantPieceCount}|{SanitizeField(snap.SourceLabel)}|{piecesStr}");
+            }
+
+            player.m_customData[BreakdownCustomDataKey] = string.Join("\n", lines);
+        }
+
+        private static void LoadBreakdownsFromCustomData(Player player)
+        {
+            if (player.m_customData == null) return;
+            if (!player.m_customData.TryGetValue(BreakdownCustomDataKey, out string raw) || string.IsNullOrEmpty(raw))
+            {
+                return;
+            }
+
+            var breakdowns = GetBreakdowns(player);
+            string[] lines = raw.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i];
+                if (string.IsNullOrEmpty(line)) continue;
+
+                string[] parts = line.Split('|');
+                if (parts.Length < 4) continue;
+                if (!int.TryParse(parts[0], out int comfort)) continue;
+
+                bool inShelter = parts[1] == "1";
+                int.TryParse(parts[2], out int redundantCount);
+                string sourceLabel = parts[3];
+
+                var entries = new List<ComfortSourceEntry>();
+                if (parts.Length >= 5 && !string.IsNullOrEmpty(parts[4]))
+                {
+                    string[] pieceTokens = parts[4].Split('~');
+                    for (int j = 0; j < pieceTokens.Length; j++)
+                    {
+                        string[] fields = pieceTokens[j].Split('^');
+                        if (fields.Length >= 2 && int.TryParse(fields[1], out int pieceComfort))
+                        {
+                            string group = fields.Length >= 3 ? fields[2] : "None";
+                            entries.Add(new ComfortSourceEntry(fields[0], pieceComfort, group));
+                        }
+                    }
+                }
+
+                breakdowns[comfort] = new ComfortBreakdownSnapshot(comfort, inShelter, sourceLabel, entries, redundantCount);
             }
         }
 
@@ -398,7 +535,8 @@ namespace RestedRites.Services
                 }
             }
 
-            PruneDominatedTiers(tiers, now);
+            PruneDominatedTiers(tiers, now, player);
+            LoadBreakdownsFromCustomData(player);
         }
     }
 }
