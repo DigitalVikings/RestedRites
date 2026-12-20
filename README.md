@@ -1,3 +1,5 @@
+> **Archived & Moved**: Development of **RestedRites** has moved to the [DigitalVikings-Valheim](https://github.com/DigitalVikings/DigitalVikings-Valheim/tree/main/mods/RestedRites) monorepo. This repository is archived for historical reference.
+
 # RestedRites
 
 Channel the spirits of fallen beasts through the warmth of your hearth. **RestedRites** transforms mounted trophies into spiritual conduits, weaving their essence directly into your **Rested** status effect when you rest at home.
